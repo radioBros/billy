@@ -87,7 +87,9 @@ describe("OpsFailureAlert", () => {
     const w = mountAlert();
     await flushPromises();
     expect(w.find("[data-test=ops-failure-alert]").exists()).toBe(true);
-    await w.findAll("button").at(-1)!.trigger("click");
+    const dismissBtn = w.findAll("button").find((b) => b.text().includes("Dismiss"));
+    expect(dismissBtn).toBeTruthy();
+    await dismissBtn!.trigger("click");
     expect(w.find("[data-test=ops-failure-alert]").exists()).toBe(false);
     expect(localStorage.getItem("billy.opsFailures.dismissedTotal")).toBe("1");
   });

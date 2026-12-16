@@ -30,7 +30,8 @@
     "settings": "Paramètres",
     "documents": "Documents",
     "accounts": "Comptes",
-    "projects": "Projets"
+    "projects": "Projets",
+    "logs": "Journaux"
   },
   "shell": {
     "collapseNav": "Réduire la navigation",
@@ -50,7 +51,8 @@
       "title": "{count} tâche d'arrière-plan a échoué | {count} tâches d'arrière-plan ont échoué",
       "detail": "{queue}: {count}",
       "refresh": "Actualiser",
-      "dismiss": "Masquer"
+      "dismiss": "Masquer",
+      "viewLogs": "Voir les journaux"
     }
   },
   "account": {
@@ -2186,5 +2188,30 @@
     "removeLine": "Supprimer la ligne",
     "discount": "Remise",
     "indicative": "Les totaux sont indicatifs — le serveur les recalcule à l'enregistrement."
+  },
+  "opsLogs": {
+    "title": "Journaux",
+    "subtitle": "Journaux de l'application et du worker (tous niveaux)",
+    "service": "Service",
+    "level": "Niveau",
+    "search": "Rechercher",
+    "refresh": "Actualiser",
+    "apply": "Appliquer",
+    "empty": "Aucune entrée ne correspond aux filtres",
+    "loadError": "Impossible de charger les journaux",
+    "file": "Fichier",
+    "allServices": "Tous les services",
+    "allLevels": "Tous les niveaux",
+    "allFiles": "Tous les fichiers",
+    "detail": "Entrée de journal",
+    "time": "Heure",
+    "msg": "Message",
+    "serviceApi": "API",
+    "serviceWorker": "Worker",
+    "levelInfo": "Info+",
+    "levelWarn": "Warn+",
+    "levelError": "Error+",
+    "loadMore": "Charger plus anciens",
+    "noMore": "Fin des résultats"
   }
 }

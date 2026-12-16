@@ -42,6 +42,8 @@ export interface ModuleDeps {
   minio: MinioConn;
   /** pdf-generation needs the job-queue producer to enqueue renders; optional so tests can omit it. */
   queue?: QueueRegistry;
+  /** Host/container log dir (bind-mounted); ops log viewer reads from here. */
+  logDir?: string;
   /** accounts module (sysadmin) needs the user store to create per-account users. */
   users?: UserStore;
 }
@@ -70,8 +72,10 @@ export const mountDomainModules = (app: Koa<AppState>, deps: ModuleDeps): void =
     createProjectsRouter(deps),
     // pdf-generation mounts only when a queue producer is available (it enqueues renders).
     ...(deps.queue ? [mountPdfGeneration({ ...deps, queue: deps.queue })] : []),
-    // ops failures banner — same queue dependency (reads BullMQ failed sets).
-    ...(deps.queue ? [createOpsRouter({ queue: deps.queue, logger: deps.logger })] : []),
+    // ops: failed jobs + log viewer (admins).
+    ...(deps.queue || deps.logDir
+      ? [createOpsRouter({ queue: deps.queue, logDir: deps.logDir, logger: deps.logger })]
+      : []),
     // accounts (sysadmin) mounts only when the user store is available.
     ...(deps.users
       ? [createAccountsRouter({ db: deps.db, users: deps.users, emitter: deps.emitter, logger: deps.logger })]

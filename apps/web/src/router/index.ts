@@ -268,6 +268,12 @@ const routes: RouteRecordRaw[] = [
         // every /accounts endpoint is server-side sysadmin-gated (defence in depth).
         meta: { title: "Accounts" },
       },
+      {
+        path: "ops/logs",
+        name: "ops-logs",
+        component: () => import("@/pages/ops/LogsPage.vue"),
+        meta: { title: "Logs", requiresCapability: "canManageSettings" },
+      },
     ],
   },
   { path: "/:pathMatch(.*)*", redirect: "/" },

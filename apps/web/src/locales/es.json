@@ -30,7 +30,8 @@
     "settings": "Ajustes",
     "documents": "Documentos",
     "accounts": "Cuentas",
-    "projects": "Proyectos"
+    "projects": "Proyectos",
+    "logs": "Registros"
   },
   "shell": {
     "collapseNav": "Contraer navegación",
@@ -50,7 +51,8 @@
       "title": "{count} trabajo en segundo plano falló | {count} trabajos en segundo plano fallaron",
       "detail": "{queue}: {count}",
       "refresh": "Actualizar",
-      "dismiss": "Ocultar"
+      "dismiss": "Ocultar",
+      "viewLogs": "Ver registros"
     }
   },
   "account": {
@@ -2186,5 +2188,30 @@
     "removeLine": "Eliminar línea",
     "discount": "Descuento",
     "indicative": "Los totales son orientativos — el servidor los recalcula al guardar."
+  },
+  "opsLogs": {
+    "title": "Registros",
+    "subtitle": "Registros de la app y del worker (todos los niveles)",
+    "service": "Servicio",
+    "level": "Nivel",
+    "search": "Buscar",
+    "refresh": "Actualizar",
+    "apply": "Aplicar",
+    "empty": "Ninguna entrada coincide con los filtros",
+    "loadError": "No se pudieron cargar los registros",
+    "file": "Archivo",
+    "allServices": "Todos los servicios",
+    "allLevels": "Todos los niveles",
+    "allFiles": "Todos los archivos",
+    "detail": "Entrada de registro",
+    "time": "Hora",
+    "msg": "Mensaje",
+    "serviceApi": "API",
+    "serviceWorker": "Worker",
+    "levelInfo": "Info+",
+    "levelWarn": "Warn+",
+    "levelError": "Error+",
+    "loadMore": "Cargar anteriores",
+    "noMore": "Fin de resultados"
   }
 }

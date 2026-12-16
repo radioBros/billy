@@ -30,7 +30,8 @@
     "settings": "Impostazioni",
     "documents": "Documenti",
     "accounts": "Account",
-    "projects": "Progetti"
+    "projects": "Progetti",
+    "logs": "Log"
   },
   "shell": {
     "collapseNav": "Comprimi navigazione",
@@ -50,7 +51,8 @@
       "title": "{count} processo in background non riuscito | {count} processi in background non riusciti",
       "detail": "{queue}: {count}",
       "refresh": "Aggiorna",
-      "dismiss": "Nascondi"
+      "dismiss": "Nascondi",
+      "viewLogs": "Vedi log"
     }
   },
   "account": {
@@ -2186,5 +2188,30 @@
     "removeLine": "Rimuovi riga",
     "discount": "Sconto",
     "indicative": "I totali sono indicativi — il server li ricalcola al salvataggio."
+  },
+  "opsLogs": {
+    "title": "Log",
+    "subtitle": "Log di applicazione e worker (tutti i livelli)",
+    "service": "Servizio",
+    "level": "Livello",
+    "search": "Cerca",
+    "refresh": "Aggiorna",
+    "apply": "Applica",
+    "empty": "Nessuna voce corrisponde ai filtri",
+    "loadError": "Impossibile caricare i log",
+    "file": "File",
+    "allServices": "Tutti i servizi",
+    "allLevels": "Tutti i livelli",
+    "allFiles": "Tutti i file",
+    "detail": "Voce di log",
+    "time": "Ora",
+    "msg": "Messaggio",
+    "serviceApi": "API",
+    "serviceWorker": "Worker",
+    "levelInfo": "Info+",
+    "levelWarn": "Warn+",
+    "levelError": "Error+",
+    "loadMore": "Carica precedenti",
+    "noMore": "Fine risultati"
   }
 }

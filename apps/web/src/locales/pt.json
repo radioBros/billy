@@ -30,7 +30,8 @@
     "settings": "Definições",
     "documents": "Documentos",
     "accounts": "Contas",
-    "projects": "Projetos"
+    "projects": "Projetos",
+    "logs": "Logs"
   },
   "shell": {
     "collapseNav": "Recolher navegação",
@@ -50,7 +51,8 @@
       "title": "{count} tarefa em segundo plano falhou | {count} tarefas em segundo plano falharam",
       "detail": "{queue}: {count}",
       "refresh": "Atualizar",
-      "dismiss": "Dispensar"
+      "dismiss": "Dispensar",
+      "viewLogs": "Ver logs"
     }
   },
   "account": {
@@ -2186,5 +2188,30 @@
     "removeLine": "Remover linha",
     "discount": "Desconto",
     "indicative": "Os totais são indicativos — o servidor recalcula-os ao guardar."
+  },
+  "opsLogs": {
+    "title": "Logs",
+    "subtitle": "Logs da aplicação e do worker (todos os níveis)",
+    "service": "Serviço",
+    "level": "Nível",
+    "search": "Pesquisar",
+    "refresh": "Atualizar",
+    "apply": "Aplicar",
+    "empty": "Nenhuma entrada corresponde aos filtros",
+    "loadError": "Não foi possível carregar os logs",
+    "file": "Ficheiro",
+    "allServices": "Todos os serviços",
+    "allLevels": "Todos os níveis",
+    "allFiles": "Todos os ficheiros",
+    "detail": "Entrada de log",
+    "time": "Hora",
+    "msg": "Mensagem",
+    "serviceApi": "API",
+    "serviceWorker": "Worker",
+    "levelInfo": "Info+",
+    "levelWarn": "Warn+",
+    "levelError": "Error+",
+    "loadMore": "Carregar anteriores",
+    "noMore": "Fim dos resultados"
   }
 }

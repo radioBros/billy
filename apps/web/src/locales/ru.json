@@ -30,7 +30,8 @@
     "settings": "Настройки",
     "documents": "Документы",
     "accounts": "Аккаунты",
-    "projects": "Проекты"
+    "projects": "Проекты",
+    "logs": "Журналы"
   },
   "shell": {
     "collapseNav": "Свернуть навигацию",
@@ -50,7 +51,8 @@
       "title": "{count} фоновая задача завершилась ошибкой | {count} фоновых задач завершились ошибкой",
       "detail": "{queue}: {count}",
       "refresh": "Обновить",
-      "dismiss": "Скрыть"
+      "dismiss": "Скрыть",
+      "viewLogs": "Открыть журналы"
     }
   },
   "account": {
@@ -2186,5 +2188,30 @@
     "removeLine": "Удалить позицию",
     "discount": "Скидка",
     "indicative": "Итоги приблизительные — сервер пересчитает их при сохранении."
+  },
+  "opsLogs": {
+    "title": "Журналы",
+    "subtitle": "Журналы приложения и worker (все уровни)",
+    "service": "Сервис",
+    "level": "Уровень",
+    "search": "Поиск",
+    "refresh": "Обновить",
+    "apply": "Применить",
+    "empty": "Нет записей по этим фильтрам",
+    "loadError": "Не удалось загрузить журналы",
+    "file": "Файл",
+    "allServices": "Все сервисы",
+    "allLevels": "Все уровни",
+    "allFiles": "Все файлы",
+    "detail": "Запись журнала",
+    "time": "Время",
+    "msg": "Сообщение",
+    "serviceApi": "API",
+    "serviceWorker": "Worker",
+    "levelInfo": "Info+",
+    "levelWarn": "Warn+",
+    "levelError": "Error+",
+    "loadMore": "Загрузить старше",
+    "noMore": "Конец результатов"
   }
 }

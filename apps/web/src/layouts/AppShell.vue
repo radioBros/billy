@@ -232,6 +232,14 @@ const onLogout = async (): Promise<void> => {
         <template v-if="canManageSettings">
           <v-divider class="my-2" />
           <v-list-item
+            to="/ops/logs"
+            :title="t('nav.logs')"
+          >
+            <template #prepend>
+              <v-icon icon="mdi-text-box-search-outline" :color="navIconColor('nav.logs')" />
+            </template>
+          </v-list-item>
+          <v-list-item
             to="/settings/customization"
             :title="t('nav.settings')"
           >

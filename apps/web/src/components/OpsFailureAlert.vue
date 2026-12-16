@@ -1,7 +1,7 @@
 <script setup lang="ts">
 /**
- * Top-of-content alert for admins when BullMQ has failed jobs (email, PDF, …).
- * Not a notification-bell item — sticky ops signal until dismissed or cleared.
+ * Compact top-of-content alert for admins when BullMQ has failed jobs.
+ * Links to the Logs page for full detail.
  */
 import { ref, computed, watch, onMounted, onBeforeUnmount } from "vue";
 import { useI18n } from "vue-i18n";
@@ -62,7 +62,7 @@ const load = async (): Promise<void> => {
   try {
     summary.value = await api.get<QueueFailureSummary>("/v1/ops/failures");
   } catch {
-    // Banner is best-effort — never block the shell on ops probe failure.
+    /* best-effort */
   } finally {
     loading.value = false;
   }
@@ -106,39 +106,78 @@ watch(canSee, (ok) => {
     v-if="visible"
     type="error"
     variant="tonal"
-    density="comfortable"
-    class="mb-4"
+    density="compact"
+    class="mb-3 ops-fail-alert"
     role="alert"
     data-test="ops-failure-alert"
-    prominent
   >
-    <div class="text-subtitle-2">
-      {{ t("shell.opsFailures.title", { count: summary!.total }, summary!.total) }}
-    </div>
-    <div
-      v-if="detailLine"
-      class="text-body-2 mt-1"
-    >
-      {{ detailLine }}
-    </div>
-    <template #append>
-      <div class="d-flex ga-1">
+    <div class="ops-fail-alert__row">
+      <div class="ops-fail-alert__text">
+        <span class="font-weight-medium">
+          {{ t("shell.opsFailures.title", { count: summary!.total }, summary!.total) }}
+        </span>
+        <span
+          v-if="detailLine"
+          class="ops-fail-alert__detail text-medium-emphasis"
+        >
+          — {{ detailLine }}
+        </span>
+      </div>
+      <div class="ops-fail-alert__actions">
+        <v-btn
+          :to="{ name: 'ops-logs', query: { level: 'error' } }"
+          prepend-icon="mdi-text-box-search-outline"
+          size="small"
+          color="error"
+          variant="tonal"
+        >
+          {{ t("shell.opsFailures.viewLogs") }}
+        </v-btn>
         <v-btn
           :loading="loading"
+          prepend-icon="mdi-refresh"
           size="small"
-          variant="text"
+          color="primary"
+          variant="tonal"
           @click="load"
         >
           {{ t("shell.opsFailures.refresh") }}
         </v-btn>
         <v-btn
+          prepend-icon="mdi-close"
           size="small"
-          variant="text"
+          color="secondary"
+          variant="flat"
           @click="dismiss"
         >
           {{ t("shell.opsFailures.dismiss") }}
         </v-btn>
       </div>
-    </template>
+    </div>
   </v-alert>
 </template>
+
+<style scoped>
+.ops-fail-alert__row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  width: 100%;
+}
+.ops-fail-alert__text {
+  flex: 1 1 220px;
+  min-width: 0;
+  line-height: 1.35;
+  font-size: 0.875rem;
+}
+.ops-fail-alert__detail {
+  font-weight: 400;
+}
+.ops-fail-alert__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  flex: 0 1 auto;
+}
+</style>

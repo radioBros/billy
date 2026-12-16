@@ -30,7 +30,8 @@
     "settings": "Settings",
     "documents": "Documents",
     "accounts": "Accounts",
-    "projects": "Projects"
+    "projects": "Projects",
+    "logs": "Logs"
   },
   "shell": {
     "collapseNav": "Collapse navigation",
@@ -50,7 +51,8 @@
       "title": "{count} background job failed | {count} background jobs failed",
       "detail": "{queue}: {count}",
       "refresh": "Refresh",
-      "dismiss": "Dismiss"
+      "dismiss": "Dismiss",
+      "viewLogs": "View logs"
     }
   },
   "account": {
@@ -2186,5 +2188,30 @@
     "removeLine": "Remove line",
     "discount": "Discount",
     "indicative": "Totals are indicative — the server recalculates on save."
+  },
+  "opsLogs": {
+    "title": "Logs",
+    "subtitle": "Application and worker logs (all levels)",
+    "service": "Service",
+    "level": "Level",
+    "search": "Search",
+    "refresh": "Refresh",
+    "apply": "Apply",
+    "empty": "No log entries match these filters",
+    "loadError": "Could not load logs",
+    "file": "File",
+    "allServices": "All services",
+    "allLevels": "All levels",
+    "allFiles": "All files",
+    "detail": "Log entry",
+    "time": "Time",
+    "msg": "Message",
+    "serviceApi": "API",
+    "serviceWorker": "Worker",
+    "levelInfo": "Info+",
+    "levelWarn": "Warn+",
+    "levelError": "Error+",
+    "loadMore": "Load older",
+    "noMore": "End of results"
   }
 }

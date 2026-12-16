@@ -156,7 +156,15 @@ export function createApp(deps: AppDeps): Koa<AppState> {
 
   // Domain modules (clients, expenses, contracts, …, quotes, invoices, files-storage, …).
   if (deps.db && deps.emitter && deps.minio) {
-    mountDomainModules(app, { db: deps.db, emitter: deps.emitter, logger, minio: deps.minio, queue: deps.queue, users: deps.users });
+    mountDomainModules(app, {
+      db: deps.db,
+      emitter: deps.emitter,
+      logger,
+      minio: deps.minio,
+      queue: deps.queue,
+      logDir: config.LOG_DIR,
+      users: deps.users,
+    });
   }
 
   // Address-autocomplete proxy (Geoapify). The key stays server-side.

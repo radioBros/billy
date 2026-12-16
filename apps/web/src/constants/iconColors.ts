@@ -29,6 +29,7 @@ export const NAV_ICON_COLORS: Record<string, string> = {
   "nav.timeEntries": "pink",
   "nav.subscriptions": "deep-purple",
   "nav.settings": "grey",
+  "nav.logs": "brown",
 };
 
 /** Document-action key → icon colour (DocumentActions buttons + RowActionMenu). */

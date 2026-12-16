@@ -30,7 +30,8 @@
     "settings": "Einstellungen",
     "documents": "Dokumente",
     "accounts": "Konten",
-    "projects": "Projekte"
+    "projects": "Projekte",
+    "logs": "Protokolle"
   },
   "shell": {
     "collapseNav": "Navigation einklappen",
@@ -50,7 +51,8 @@
       "title": "{count} Hintergrundjob fehlgeschlagen | {count} Hintergrundjobs fehlgeschlagen",
       "detail": "{queue}: {count}",
       "refresh": "Aktualisieren",
-      "dismiss": "Ausblenden"
+      "dismiss": "Ausblenden",
+      "viewLogs": "Protokolle anzeigen"
     }
   },
   "account": {
@@ -2186,5 +2188,30 @@
     "removeLine": "Position entfernen",
     "discount": "Rabatt",
     "indicative": "Die Summen sind vorläufig — der Server berechnet sie beim Speichern neu."
+  },
+  "opsLogs": {
+    "title": "Protokolle",
+    "subtitle": "App- und Worker-Protokolle (alle Stufen)",
+    "service": "Dienst",
+    "level": "Stufe",
+    "search": "Suchen",
+    "refresh": "Aktualisieren",
+    "apply": "Anwenden",
+    "empty": "Keine Einträge für diese Filter",
+    "loadError": "Protokolle konnten nicht geladen werden",
+    "file": "Datei",
+    "allServices": "Alle Dienste",
+    "allLevels": "Alle Stufen",
+    "allFiles": "Alle Dateien",
+    "detail": "Protokolleintrag",
+    "time": "Zeit",
+    "msg": "Nachricht",
+    "serviceApi": "API",
+    "serviceWorker": "Worker",
+    "levelInfo": "Info+",
+    "levelWarn": "Warn+",
+    "levelError": "Error+",
+    "loadMore": "Ältere laden",
+    "noMore": "Ende der Ergebnisse"
   }
 }
