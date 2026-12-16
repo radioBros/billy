@@ -24,6 +24,7 @@ import ConfirmDialog from "@/components/ConfirmDialog.vue";
 import ToastHost from "@/components/ToastHost.vue";
 import TimerOverlay from "@/components/TimerOverlay.vue";
 import PwaPrompts from "@/components/PwaPrompts.vue";
+import OpsFailureAlert from "@/components/OpsFailureAlert.vue";
 import { usePwaInstall } from "@/composables/usePwaInstall";
 import { navIconColor } from "@/constants/iconColors";
 import { useIsMobile } from "@/composables/useIsMobile";
@@ -415,6 +416,8 @@ const onLogout = async (): Promise<void> => {
     <v-main>
       <main aria-label="Main content">
         <v-container fluid :class="isMobile ? 'billy-container--mobile' : 'pa-6'">
+          <!-- Admin-only: failed email/PDF/queue jobs — top of content, not the bell. -->
+          <OpsFailureAlert />
           <!-- Light fade/slide between pages. `billy-fade` is defined in
                styles/app.css and neutralised under prefers-reduced-motion. The
                route path keys the transition so navigations re-trigger it. -->

@@ -45,6 +45,12 @@
       "light": "Hell",
       "dark": "Dunkel",
       "system": "System"
+    },
+    "opsFailures": {
+      "title": "{count} Hintergrundjob fehlgeschlagen | {count} Hintergrundjobs fehlgeschlagen",
+      "detail": "{queue}: {count}",
+      "refresh": "Aktualisieren",
+      "dismiss": "Ausblenden"
     }
   },
   "account": {

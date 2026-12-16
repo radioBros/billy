@@ -106,6 +106,46 @@ export class QueueRegistry {
     return job.id ?? jobId ?? "";
   }
 
+  /**
+   * Snapshot of BullMQ failed jobs across all queues (the DLQ surface kept by
+   * {@link DEFAULT_JOB_OPTIONS.removeOnFail}). Used by the ops failure banner —
+   * not a full monitoring UI, just enough for admins to notice email/PDF/etc.
+   * failures without grepping host logs.
+   */
+  async listFailures(opts: { recentLimit?: number } = {}): Promise<QueueFailureSummary> {
+    const recentLimit = Math.max(1, Math.min(opts.recentLimit ?? 5, 20));
+    const byQueue: QueueFailureCount[] = [];
+    const recent: QueueFailureItem[] = [];
+
+    await Promise.all(
+      QUEUE_NAME_LIST.map(async (name) => {
+        const q = this.#queue(name);
+        const count = await q.getFailedCount();
+        if (count === 0) return;
+        byQueue.push({ queue: name, count });
+        // Fetch a small sample per queue; we trim to `recentLimit` after merge.
+        const jobs = await q.getFailed(0, Math.min(count, recentLimit) - 1);
+        for (const job of jobs) {
+          recent.push({
+            queue: name,
+            jobId: String(job.id ?? ""),
+            failedReason: job.failedReason || "unknown",
+            finishedOn: job.finishedOn ?? null,
+            attemptsMade: job.attemptsMade,
+          });
+        }
+      }),
+    );
+
+    byQueue.sort((a, b) => b.count - a.count || a.queue.localeCompare(b.queue));
+    recent.sort((a, b) => (b.finishedOn ?? 0) - (a.finishedOn ?? 0));
+    return {
+      total: byQueue.reduce((sum, row) => sum + row.count, 0),
+      byQueue,
+      recent: recent.slice(0, recentLimit),
+    };
+  }
+
   /** Close all queues and, if we own it, the underlying connection. */
   async close(): Promise<void> {
     await Promise.allSettled([...this.#queues.values()].map((q) => q.close()));
@@ -113,4 +153,26 @@ export class QueueRegistry {
       this.#connection.disconnect();
     }
   }
+}
+
+/** Per-queue failed-job count for {@link QueueRegistry.listFailures}. */
+export interface QueueFailureCount {
+  queue: QueueName;
+  count: number;
+}
+
+/** One failed job sample for the ops banner. */
+export interface QueueFailureItem {
+  queue: QueueName;
+  jobId: string;
+  failedReason: string;
+  finishedOn: number | null;
+  attemptsMade: number;
+}
+
+/** Aggregate failed-job snapshot across all queues. */
+export interface QueueFailureSummary {
+  total: number;
+  byQueue: QueueFailureCount[];
+  recent: QueueFailureItem[];
 }

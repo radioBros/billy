@@ -45,6 +45,12 @@
       "light": "Claro",
       "dark": "Escuro",
       "system": "Sistema"
+    },
+    "opsFailures": {
+      "title": "{count} tarefa em segundo plano falhou | {count} tarefas em segundo plano falharam",
+      "detail": "{queue}: {count}",
+      "refresh": "Atualizar",
+      "dismiss": "Dispensar"
     }
   },
   "account": {

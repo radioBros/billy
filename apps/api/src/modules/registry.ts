@@ -24,6 +24,7 @@ import { mountPdfGeneration } from "@/modules/pdf-generation/routes.js";
 import { createAccountsRouter } from "@/modules/accounts/index.js";
 import { createProjectsRouter } from "@/modules/projects/index.js";
 import { createEInvoicingRouters } from "@/modules/einvoicing/index.js";
+import { createOpsRouter } from "@/modules/ops/index.js";
 import type { UserStore } from "@/modules/auth/users.js";
 import type { QueueRegistry } from "@/platform/queue.js";
 
@@ -69,6 +70,8 @@ export const mountDomainModules = (app: Koa<AppState>, deps: ModuleDeps): void =
     createProjectsRouter(deps),
     // pdf-generation mounts only when a queue producer is available (it enqueues renders).
     ...(deps.queue ? [mountPdfGeneration({ ...deps, queue: deps.queue })] : []),
+    // ops failures banner — same queue dependency (reads BullMQ failed sets).
+    ...(deps.queue ? [createOpsRouter({ queue: deps.queue, logger: deps.logger })] : []),
     // accounts (sysadmin) mounts only when the user store is available.
     ...(deps.users
       ? [createAccountsRouter({ db: deps.db, users: deps.users, emitter: deps.emitter, logger: deps.logger })]

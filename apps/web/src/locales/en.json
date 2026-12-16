@@ -45,6 +45,12 @@
       "light": "Light",
       "dark": "Dark",
       "system": "System"
+    },
+    "opsFailures": {
+      "title": "{count} background job failed | {count} background jobs failed",
+      "detail": "{queue}: {count}",
+      "refresh": "Refresh",
+      "dismiss": "Dismiss"
     }
   },
   "account": {

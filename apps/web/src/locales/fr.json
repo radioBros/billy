@@ -45,6 +45,12 @@
       "light": "Clair",
       "dark": "Sombre",
       "system": "Système"
+    },
+    "opsFailures": {
+      "title": "{count} tâche d'arrière-plan a échoué | {count} tâches d'arrière-plan ont échoué",
+      "detail": "{queue}: {count}",
+      "refresh": "Actualiser",
+      "dismiss": "Masquer"
     }
   },
   "account": {

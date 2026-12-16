@@ -45,6 +45,12 @@
       "light": "Chiaro",
       "dark": "Scuro",
       "system": "Sistema"
+    },
+    "opsFailures": {
+      "title": "{count} processo in background non riuscito | {count} processi in background non riusciti",
+      "detail": "{queue}: {count}",
+      "refresh": "Aggiorna",
+      "dismiss": "Nascondi"
     }
   },
   "account": {

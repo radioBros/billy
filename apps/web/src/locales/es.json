@@ -45,6 +45,12 @@
       "light": "Claro",
       "dark": "Oscuro",
       "system": "Sistema"
+    },
+    "opsFailures": {
+      "title": "{count} trabajo en segundo plano falló | {count} trabajos en segundo plano fallaron",
+      "detail": "{queue}: {count}",
+      "refresh": "Actualizar",
+      "dismiss": "Ocultar"
     }
   },
   "account": {
