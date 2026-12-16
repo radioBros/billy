@@ -2194,6 +2194,10 @@
     "subtitle": "Registros de la app y del worker (todos los niveles)",
     "service": "Servicio",
     "level": "Nivel",
+    "queue": "Cola",
+    "range": "Rango de fechas",
+    "from": "Desde",
+    "to": "Hasta",
     "search": "Buscar",
     "refresh": "Actualizar",
     "apply": "Aplicar",
@@ -2202,6 +2206,7 @@
     "file": "Archivo",
     "allServices": "Todos los servicios",
     "allLevels": "Todos los niveles",
+    "allQueues": "Todas las colas",
     "allFiles": "Todos los archivos",
     "detail": "Entrada de registro",
     "time": "Hora",
@@ -2212,6 +2217,14 @@
     "levelWarn": "Warn+",
     "levelError": "Error+",
     "loadMore": "Cargar anteriores",
-    "noMore": "Fin de resultados"
+    "noMore": "Fin de resultados",
+    "presets": {
+      "last1h": "Última hora",
+      "last6h": "Últimas 6 horas",
+      "last24h": "Últimas 24 horas",
+      "last7d": "Últimos 7 días",
+      "last30d": "Últimos 30 días",
+      "custom": "Personalizado"
+    }
   }
 }

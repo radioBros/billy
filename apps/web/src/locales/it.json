@@ -2194,6 +2194,10 @@
     "subtitle": "Log di applicazione e worker (tutti i livelli)",
     "service": "Servizio",
     "level": "Livello",
+    "queue": "Coda",
+    "range": "Intervallo date",
+    "from": "Da",
+    "to": "A",
     "search": "Cerca",
     "refresh": "Aggiorna",
     "apply": "Applica",
@@ -2202,6 +2206,7 @@
     "file": "File",
     "allServices": "Tutti i servizi",
     "allLevels": "Tutti i livelli",
+    "allQueues": "Tutte le code",
     "allFiles": "Tutti i file",
     "detail": "Voce di log",
     "time": "Ora",
@@ -2212,6 +2217,14 @@
     "levelWarn": "Warn+",
     "levelError": "Error+",
     "loadMore": "Carica precedenti",
-    "noMore": "Fine risultati"
+    "noMore": "Fine risultati",
+    "presets": {
+      "last1h": "Ultima ora",
+      "last6h": "Ultime 6 ore",
+      "last24h": "Ultime 24 ore",
+      "last7d": "Ultimi 7 giorni",
+      "last30d": "Ultimi 30 giorni",
+      "custom": "Personalizzato"
+    }
   }
 }

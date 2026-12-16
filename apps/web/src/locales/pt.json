@@ -2194,6 +2194,10 @@
     "subtitle": "Logs da aplicação e do worker (todos os níveis)",
     "service": "Serviço",
     "level": "Nível",
+    "queue": "Fila",
+    "range": "Intervalo de datas",
+    "from": "De",
+    "to": "Até",
     "search": "Pesquisar",
     "refresh": "Atualizar",
     "apply": "Aplicar",
@@ -2202,6 +2206,7 @@
     "file": "Ficheiro",
     "allServices": "Todos os serviços",
     "allLevels": "Todos os níveis",
+    "allQueues": "Todas as filas",
     "allFiles": "Todos os ficheiros",
     "detail": "Entrada de log",
     "time": "Hora",
@@ -2212,6 +2217,14 @@
     "levelWarn": "Warn+",
     "levelError": "Error+",
     "loadMore": "Carregar anteriores",
-    "noMore": "Fim dos resultados"
+    "noMore": "Fim dos resultados",
+    "presets": {
+      "last1h": "Última hora",
+      "last6h": "Últimas 6 horas",
+      "last24h": "Últimas 24 horas",
+      "last7d": "Últimos 7 dias",
+      "last30d": "Últimos 30 dias",
+      "custom": "Personalizado"
+    }
   }
 }

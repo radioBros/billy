@@ -42,26 +42,32 @@ export const createOpsRouter = (deps: {
     requireAdmin(ctx);
     if (!deps.logDir) throw new AppError("INTERNAL_ERROR", "Log directory not configured");
     const q = ctx.query;
-    const serviceRaw = String(Array.isArray(q.service) ? q.service[0] : q.service ?? "all");
-    const levelRaw = String(Array.isArray(q.level) ? q.level[0] : q.level ?? "all");
-    const search = String(Array.isArray(q.q) ? q.q[0] : q.q ?? "");
-    const file = q.file != null ? String(Array.isArray(q.file) ? q.file[0] : q.file) : undefined;
-    const before = q.before != null ? String(Array.isArray(q.before) ? q.before[0] : q.before) : undefined;
-    const limitRaw = Number(Array.isArray(q.limit) ? q.limit[0] : q.limit);
+    const one = (key: string): string | undefined => {
+      const v = q[key];
+      if (v == null) return undefined;
+      const s = String(Array.isArray(v) ? v[0] : v);
+      return s === "" ? undefined : s;
+    };
+    const serviceRaw = one("service") ?? "all";
+    const levelRaw = one("level") ?? "all";
     const service =
       serviceRaw === "api" || serviceRaw === "worker" ? (serviceRaw as LogService) : "all";
     const level =
       levelRaw === "info" || levelRaw === "warn" || levelRaw === "error" || levelRaw === "debug"
         ? (levelRaw as LogLevel)
         : "all";
+    const limitRaw = Number(one("limit"));
     respondOk(
       ctx,
       await queryLogEntries(deps.logDir, {
         service,
         level,
-        q: search,
-        file: file || undefined,
-        before: before || undefined,
+        queue: one("queue"),
+        q: one("q") ?? "",
+        file: one("file"),
+        from: one("from"),
+        to: one("to"),
+        before: one("before"),
         limit: Number.isFinite(limitRaw) ? limitRaw : 200,
       }),
     );

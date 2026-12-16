@@ -14,6 +14,7 @@ interface LogEntry {
   time: string | null;
   level: string;
   service: string;
+  queue: string | null;
   msg: string;
   raw: Record<string, unknown>;
 }
@@ -22,6 +23,7 @@ interface LogQueryResult {
   entries: LogEntry[];
   nextBefore: string | null;
   files: string[];
+  queues: string[];
 }
 
 interface LogFileInfo {
@@ -33,19 +35,44 @@ interface LogFileInfo {
   mtimeMs: number;
 }
 
+type RangePreset = "last1h" | "last6h" | "last24h" | "last7d" | "last30d" | "custom";
+
+const KNOWN_QUEUES = ["email", "pdf", "notifications", "backup", "cleanup", "recurring", "einvoice"] as const;
+
+const RANGE_MS: Record<Exclude<RangePreset, "custom">, number> = {
+  last1h: 3_600_000,
+  last6h: 21_600_000,
+  last24h: 86_400_000,
+  last7d: 604_800_000,
+  last30d: 2_592_000_000,
+};
+
 const { t } = useI18n();
 const route = useRoute();
 const router = useRouter();
 const isMobile = useIsMobile();
 
+const parseRange = (raw: unknown): RangePreset => {
+  const s = String(raw ?? "last24h");
+  if (s === "last1h" || s === "last6h" || s === "last24h" || s === "last7d" || s === "last30d" || s === "custom") {
+    return s;
+  }
+  return "last24h";
+};
+
 const service = ref<string>(String(route.query.service ?? "all"));
 const level = ref<string>(String(route.query.level ?? "all"));
+const queue = ref<string>(String(route.query.queue ?? "all"));
 const q = ref<string>(String(route.query.q ?? ""));
 const file = ref<string>(String(route.query.file ?? ""));
+const range = ref<RangePreset>(parseRange(route.query.range));
+const fromDate = ref<string>(String(route.query.from ?? ""));
+const toDate = ref<string>(String(route.query.to ?? ""));
 
 const entries = ref<LogEntry[]>([]);
 const nextBefore = ref<string | null>(null);
 const files = ref<LogFileInfo[]>([]);
+const discoveredQueues = ref<string[]>([]);
 const loading = ref(false);
 const loadingMore = ref(false);
 const errorMessage = ref<string | null>(null);
@@ -64,17 +91,63 @@ const levelItems = computed(() => [
   { title: t("opsLogs.levelError"), value: "error" },
 ]);
 
+const rangeItems = computed(() => [
+  { title: t("opsLogs.presets.last1h"), value: "last1h" },
+  { title: t("opsLogs.presets.last6h"), value: "last6h" },
+  { title: t("opsLogs.presets.last24h"), value: "last24h" },
+  { title: t("opsLogs.presets.last7d"), value: "last7d" },
+  { title: t("opsLogs.presets.last30d"), value: "last30d" },
+  { title: t("opsLogs.presets.custom"), value: "custom" },
+]);
+
+const queueItems = computed(() => {
+  const set = new Set<string>([...KNOWN_QUEUES, ...discoveredQueues.value]);
+  return [
+    { title: t("opsLogs.allQueues"), value: "all" },
+    ...[...set].sort().map((name) => ({ title: name, value: name })),
+  ];
+});
+
 const fileItems = computed(() => [
   { title: t("opsLogs.allFiles"), value: "" },
   ...files.value.map((f) => ({ title: f.name, value: f.name })),
 ]);
 
+const headers = computed(() => [
+  { title: t("opsLogs.time"), key: "time", width: "160px" },
+  { title: t("opsLogs.level"), key: "level", width: "90px" },
+  { title: t("opsLogs.service"), key: "service", width: "90px" },
+  { title: t("opsLogs.queue"), key: "queue", width: "110px" },
+  { title: t("opsLogs.msg"), key: "msg" },
+]);
+
+const resolveRangeBounds = (): { from?: string; to?: string } => {
+  if (range.value === "custom") {
+    return {
+      from: fromDate.value || undefined,
+      to: toDate.value || undefined,
+    };
+  }
+  const now = Date.now();
+  const delta = RANGE_MS[range.value];
+  return {
+    from: new Date(now - delta).toISOString(),
+    to: new Date(now).toISOString(),
+  };
+};
+
 const syncQuery = (): void => {
   const query: Record<string, string> = {};
   if (service.value !== "all") query.service = service.value;
   if (level.value !== "all") query.level = level.value;
+  if (queue.value !== "all") query.queue = queue.value;
   if (q.value.trim()) query.q = q.value.trim();
   if (file.value) query.file = file.value;
+  if (range.value !== "last24h") query.range = range.value;
+  if (range.value === "custom") {
+    if (fromDate.value) query.from = fromDate.value;
+    if (toDate.value) query.to = toDate.value;
+  }
   void router.replace({ name: "ops-logs", query });
 };
 
@@ -98,8 +171,12 @@ const buildParams = (before?: string | null): Record<string, string | number> =>
   const params: Record<string, string | number> = { limit: 200 };
   if (service.value !== "all") params.service = service.value;
   if (level.value !== "all") params.level = level.value;
+  if (queue.value !== "all") params.queue = queue.value;
   if (q.value.trim()) params.q = q.value.trim();
   if (file.value) params.file = file.value;
+  const bounds = resolveRangeBounds();
+  if (bounds.from) params.from = bounds.from;
+  if (bounds.to) params.to = bounds.to;
   if (before) params.before = before;
   return params;
 };
@@ -122,6 +199,9 @@ const load = async (): Promise<void> => {
     const res = await api.get<LogQueryResult>("/v1/ops/logs", buildParams());
     entries.value = res.entries;
     nextBefore.value = res.nextBefore;
+    if (res.queues?.length) {
+      discoveredQueues.value = [...new Set([...discoveredQueues.value, ...res.queues])];
+    }
   } catch (err) {
     errorMessage.value = err instanceof Error ? err.message : t("opsLogs.loadError");
     entries.value = [];
@@ -141,6 +221,9 @@ const loadMore = async (): Promise<void> => {
       if (!seen.has(e.id)) entries.value.push(e);
     }
     nextBefore.value = res.nextBefore;
+    if (res.queues?.length) {
+      discoveredQueues.value = [...new Set([...discoveredQueues.value, ...res.queues])];
+    }
   } catch (err) {
     errorMessage.value = err instanceof Error ? err.message : t("opsLogs.loadError");
   } finally {
@@ -152,13 +235,21 @@ const detailJson = computed(() =>
   selected.value ? JSON.stringify(selected.value.raw, null, 2) : "",
 );
 
+const onRowClick = (_: Event, row: { item: LogEntry }): void => {
+  selected.value = row.item;
+};
+
 onMounted(async () => {
   await loadFiles();
   await load();
 });
 
-watch([service, level, file], () => {
+watch([service, level, queue, file, range], () => {
   void load();
+});
+
+watch([fromDate, toDate], () => {
+  if (range.value === "custom") void load();
 });
 </script>
 
@@ -192,110 +283,177 @@ watch([service, level, file], () => {
       {{ errorMessage }}
     </v-alert>
 
-    <div
-      class="logs-filters mb-4"
-      :class="{ 'logs-filters--mobile': isMobile }"
+    <v-row
+      dense
+      class="mb-4"
+      align="center"
     >
-      <v-select
-        v-model="service"
-        :items="serviceItems"
-        :label="t('opsLogs.service')"
-        density="compact"
-        hide-details
-        variant="outlined"
-      />
-      <v-select
-        v-model="level"
-        :items="levelItems"
-        :label="t('opsLogs.level')"
-        density="compact"
-        hide-details
-        variant="outlined"
-      />
-      <v-select
-        v-model="file"
-        :items="fileItems"
-        :label="t('opsLogs.file')"
-        density="compact"
-        hide-details
-        variant="outlined"
-      />
-      <v-text-field
-        v-model="q"
-        :label="t('opsLogs.search')"
-        density="compact"
-        hide-details
-        clearable
-        variant="outlined"
-        prepend-inner-icon="mdi-magnify"
-        @keyup.enter="load"
-        @click:clear="load"
-      />
-      <v-btn
-        color="primary"
-        variant="flat"
-        @click="load"
+      <v-col cols="12" sm="6" md="4" lg="3" xl="2" xxl="2">
+        <v-select
+          v-model="service"
+          :items="serviceItems"
+          :label="t('opsLogs.service')"
+          density="compact"
+          hide-details
+          variant="outlined"
+        />
+      </v-col>
+      <v-col cols="12" sm="6" md="4" lg="3" xl="2" xxl="2">
+        <v-select
+          v-model="level"
+          :items="levelItems"
+          :label="t('opsLogs.level')"
+          density="compact"
+          hide-details
+          variant="outlined"
+        />
+      </v-col>
+      <v-col cols="12" sm="6" md="4" lg="3" xl="2" xxl="2">
+        <v-select
+          v-model="queue"
+          :items="queueItems"
+          :label="t('opsLogs.queue')"
+          density="compact"
+          hide-details
+          variant="outlined"
+        />
+      </v-col>
+      <v-col cols="12" sm="6" md="4" lg="3" xl="2" xxl="2">
+        <v-select
+          v-model="range"
+          :items="rangeItems"
+          :label="t('opsLogs.range')"
+          density="compact"
+          hide-details
+          variant="outlined"
+        />
+      </v-col>
+      <v-col
+        v-if="range === 'custom'"
+        cols="12"
+        sm="6"
+        md="4"
+        lg="3"
+        xl="2"
+        xxl="2"
       >
-        {{ t("opsLogs.apply") }}
-      </v-btn>
-    </div>
+        <v-text-field
+          v-model="fromDate"
+          :label="t('opsLogs.from')"
+          type="date"
+          density="compact"
+          hide-details
+          variant="outlined"
+        />
+      </v-col>
+      <v-col
+        v-if="range === 'custom'"
+        cols="12"
+        sm="6"
+        md="4"
+        lg="3"
+        xl="2"
+        xxl="2"
+      >
+        <v-text-field
+          v-model="toDate"
+          :label="t('opsLogs.to')"
+          type="date"
+          density="compact"
+          hide-details
+          variant="outlined"
+        />
+      </v-col>
+      <v-col cols="12" sm="6" md="4" lg="3" xl="2" xxl="2">
+        <v-select
+          v-model="file"
+          :items="fileItems"
+          :label="t('opsLogs.file')"
+          density="compact"
+          hide-details
+          variant="outlined"
+        />
+      </v-col>
+      <v-col cols="12" sm="6" md="4" lg="3" xl="4" xxl="2">
+        <v-text-field
+          v-model="q"
+          :label="t('opsLogs.search')"
+          density="compact"
+          hide-details
+          clearable
+          variant="outlined"
+          prepend-inner-icon="mdi-magnify"
+          @keyup.enter="load"
+          @click:clear="load"
+        />
+      </v-col>
+      <v-col cols="12" sm="6" md="4" lg="3" xl="2" xxl="2">
+        <v-btn
+          block
+          color="primary"
+          variant="flat"
+          @click="load"
+        >
+          {{ t("opsLogs.apply") }}
+        </v-btn>
+      </v-col>
+    </v-row>
 
-    <v-skeleton-loader
-      v-if="loading && entries.length === 0"
-      type="table"
-    />
-
-    <v-alert
-      v-else-if="!loading && entries.length === 0"
-      type="info"
-      variant="tonal"
-      density="compact"
+    <v-card
+      variant="flat"
+      border
     >
-      {{ t("opsLogs.empty") }}
-    </v-alert>
-
-    <div
-      v-else
-      class="logs-table-wrap"
-    >
-      <table class="logs-table">
-        <thead>
-          <tr>
-            <th>{{ t("opsLogs.time") }}</th>
-            <th>{{ t("opsLogs.level") }}</th>
-            <th>{{ t("opsLogs.service") }}</th>
-            <th>{{ t("opsLogs.msg") }}</th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr
-            v-for="row in entries"
-            :key="row.id"
-            class="logs-table__row"
-            @click="selected = row"
+      <v-data-table
+        :headers="headers"
+        :items="entries"
+        :loading="loading"
+        :items-per-page="-1"
+        hide-default-footer
+        density="compact"
+        hover
+        class="logs-table"
+        mobile-breakpoint="sm"
+        @click:row="onRowClick"
+      >
+        <template #[`item.time`]="{ item }">
+          <span class="logs-table__time">{{ formatTime(item.time) }}</span>
+        </template>
+        <template #[`item.level`]="{ item }">
+          <v-chip
+            :color="levelColor(item.level)"
+            size="x-small"
+            variant="tonal"
+            label
           >
-            <td class="logs-table__time">
-              {{ formatTime(row.time) }}
-            </td>
-            <td>
-              <v-chip
-                :color="levelColor(row.level)"
-                size="x-small"
-                variant="tonal"
-                label
-              >
-                {{ row.level }}
-              </v-chip>
-            </td>
-            <td>{{ row.service || "—" }}</td>
-            <td class="logs-table__msg">
-              {{ row.msg }}
-            </td>
-          </tr>
-        </tbody>
-      </table>
+            {{ item.level }}
+          </v-chip>
+        </template>
+        <template #[`item.service`]="{ item }">
+          {{ item.service || "—" }}
+        </template>
+        <template #[`item.queue`]="{ item }">
+          <v-chip
+            v-if="item.queue"
+            size="x-small"
+            variant="outlined"
+            label
+          >
+            {{ item.queue }}
+          </v-chip>
+          <span
+            v-else
+            class="text-medium-emphasis"
+          >—</span>
+        </template>
+        <template #[`item.msg`]="{ item }">
+          <span class="logs-table__msg">{{ item.msg }}</span>
+        </template>
+        <template #no-data>
+          {{ t("opsLogs.empty") }}
+        </template>
+      </v-data-table>
 
-      <div class="d-flex justify-center mt-4">
+      <div class="d-flex justify-center pa-3">
         <v-btn
           v-if="nextBefore"
           :loading="loadingMore"
@@ -306,13 +464,13 @@ watch([service, level, file], () => {
           {{ t("opsLogs.loadMore") }}
         </v-btn>
         <span
-          v-else
+          v-else-if="entries.length > 0"
           class="text-medium-emphasis text-body-2"
         >
           {{ t("opsLogs.noMore") }}
         </span>
       </div>
-    </div>
+    </v-card>
 
     <v-dialog
       :model-value="selected != null"
@@ -334,6 +492,7 @@ watch([service, level, file], () => {
           <div class="mb-2 text-body-2">
             <strong>{{ formatTime(selected.time) }}</strong>
             · {{ selected.service }}
+            <template v-if="selected.queue"> · {{ selected.queue }}</template>
             · {{ selected.level }}
           </div>
           <pre class="logs-detail-json">{{ detailJson }}</pre>
@@ -344,50 +503,17 @@ watch([service, level, file], () => {
 </template>
 
 <style scoped>
-.logs-filters {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)) auto;
-  gap: 10px;
-  align-items: center;
-}
-.logs-filters--mobile {
-  grid-template-columns: 1fr;
-}
-.logs-table-wrap {
-  overflow-x: auto;
-  border: 1px solid rgba(var(--v-border-color), var(--v-border-opacity));
-  border-radius: 8px;
-}
-.logs-table {
-  width: 100%;
-  border-collapse: collapse;
-  font-size: 0.8125rem;
-}
-.logs-table th,
-.logs-table td {
-  text-align: left;
-  padding: 8px 10px;
-  border-bottom: 1px solid rgba(var(--v-border-color), var(--v-border-opacity));
-  vertical-align: top;
-}
-.logs-table th {
-  font-weight: 600;
-  background: rgba(var(--v-theme-surface-variant), 0.25);
-  white-space: nowrap;
-}
-.logs-table__row {
+.logs-table :deep(tbody tr) {
   cursor: pointer;
-}
-.logs-table__row:hover {
-  background: rgba(var(--v-theme-primary), 0.06);
 }
 .logs-table__time {
   white-space: nowrap;
   color: rgba(var(--v-theme-on-surface), 0.7);
+  font-size: 0.8125rem;
 }
 .logs-table__msg {
   word-break: break-word;
-  max-width: 48rem;
+  font-size: 0.8125rem;
 }
 .logs-detail-json {
   margin: 0;

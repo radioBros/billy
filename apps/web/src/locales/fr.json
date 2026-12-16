@@ -2194,6 +2194,10 @@
     "subtitle": "Journaux de l'application et du worker (tous niveaux)",
     "service": "Service",
     "level": "Niveau",
+    "queue": "File",
+    "range": "Plage de dates",
+    "from": "Du",
+    "to": "Au",
     "search": "Rechercher",
     "refresh": "Actualiser",
     "apply": "Appliquer",
@@ -2202,6 +2206,7 @@
     "file": "Fichier",
     "allServices": "Tous les services",
     "allLevels": "Tous les niveaux",
+    "allQueues": "Toutes les files",
     "allFiles": "Tous les fichiers",
     "detail": "Entrée de journal",
     "time": "Heure",
@@ -2212,6 +2217,14 @@
     "levelWarn": "Warn+",
     "levelError": "Error+",
     "loadMore": "Charger plus anciens",
-    "noMore": "Fin des résultats"
+    "noMore": "Fin des résultats",
+    "presets": {
+      "last1h": "Dernière heure",
+      "last6h": "Dernières 6 heures",
+      "last24h": "Dernières 24 heures",
+      "last7d": "7 derniers jours",
+      "last30d": "30 derniers jours",
+      "custom": "Personnalisé"
+    }
   }
 }

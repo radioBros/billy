@@ -19,12 +19,23 @@ describe("ops log reader", () => {
     );
     await writeFile(
       path.join(dir, "worker.2026-12-16.1.log"),
-      JSON.stringify({
-        level: "warn",
-        time: "2026-12-16T10:02:00.000Z",
-        service: "worker",
-        msg: "slow pdf",
-      }) + "\n",
+      [
+        JSON.stringify({
+          level: "warn",
+          time: "2026-12-16T10:02:00.000Z",
+          service: "worker",
+          queue: "pdf",
+          msg: "slow pdf",
+        }),
+        JSON.stringify({
+          level: "info",
+          time: "2026-12-16T10:03:00.000Z",
+          service: "worker",
+          queue: "email",
+          msg: "mail sent",
+        }),
+        "",
+      ].join("\n"),
     );
   });
 
@@ -43,8 +54,10 @@ describe("ops log reader", () => {
 
   it("returns newest-first entries and filters by level/q", async () => {
     const all = await queryLogEntries(dir, { limit: 50 });
-    expect(all.entries).toHaveLength(3);
-    expect(all.entries[0]!.msg).toBe("slow pdf");
+    expect(all.entries).toHaveLength(4);
+    expect(all.entries[0]!.msg).toBe("mail sent");
+    expect(all.entries[0]!.queue).toBe("email");
+    expect(all.queues).toEqual(["email", "pdf"]);
 
     const errors = await queryLogEntries(dir, { level: "error", limit: 50 });
     expect(errors.entries).toHaveLength(1);
@@ -53,6 +66,20 @@ describe("ops log reader", () => {
     const search = await queryLogEntries(dir, { q: "pdf", limit: 50 });
     expect(search.entries).toHaveLength(1);
     expect(search.entries[0]!.service).toBe("worker");
+  });
+
+  it("filters by queue and date range", async () => {
+    const byQueue = await queryLogEntries(dir, { queue: "email", limit: 50 });
+    expect(byQueue.entries).toHaveLength(1);
+    expect(byQueue.entries[0]!.msg).toBe("mail sent");
+
+    const ranged = await queryLogEntries(dir, {
+      from: "2026-12-16T10:01:30.000Z",
+      to: "2026-12-16T10:02:30.000Z",
+      limit: 50,
+    });
+    expect(ranged.entries).toHaveLength(1);
+    expect(ranged.entries[0]!.queue).toBe("pdf");
   });
 
   it("rejects path traversal file names", async () => {

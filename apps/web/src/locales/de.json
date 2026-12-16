@@ -2194,6 +2194,10 @@
     "subtitle": "App- und Worker-Protokolle (alle Stufen)",
     "service": "Dienst",
     "level": "Stufe",
+    "queue": "Warteschlange",
+    "range": "Zeitraum",
+    "from": "Von",
+    "to": "Bis",
     "search": "Suchen",
     "refresh": "Aktualisieren",
     "apply": "Anwenden",
@@ -2202,6 +2206,7 @@
     "file": "Datei",
     "allServices": "Alle Dienste",
     "allLevels": "Alle Stufen",
+    "allQueues": "Alle Warteschlangen",
     "allFiles": "Alle Dateien",
     "detail": "Protokolleintrag",
     "time": "Zeit",
@@ -2212,6 +2217,14 @@
     "levelWarn": "Warn+",
     "levelError": "Error+",
     "loadMore": "Ältere laden",
-    "noMore": "Ende der Ergebnisse"
+    "noMore": "Ende der Ergebnisse",
+    "presets": {
+      "last1h": "Letzte Stunde",
+      "last6h": "Letzte 6 Stunden",
+      "last24h": "Letzte 24 Stunden",
+      "last7d": "Letzte 7 Tage",
+      "last30d": "Letzte 30 Tage",
+      "custom": "Benutzerdefiniert"
+    }
   }
 }
