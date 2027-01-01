@@ -116,11 +116,16 @@ const companyEmail = async (db: Db, accountId: string): Promise<string | null> =
   return email && email.trim().length > 0 ? email.trim() : null;
 };
 
-const findCleanPdf = async (db: Db, ownerType: PdfDocumentType, ownerId: string): Promise<CleanPdfFile | null> => {
+const findCleanPdf = async (
+  db: Db,
+  accountId: string,
+  ownerType: PdfDocumentType,
+  ownerId: string,
+): Promise<CleanPdfFile | null> => {
   const rows = (await db
     .collection(FILES_COLLECTION)
     .find(
-      { ownerType, ownerId, contentType: PDF_CONTENT_TYPE, deletedAt: null } as never,
+      { accountId, ownerType, ownerId, contentType: PDF_CONTENT_TYPE, deletedAt: null } as never,
       { projection: { _id: 0 } },
     )
     .sort({ createdAt: -1 })
@@ -342,7 +347,7 @@ export const sendDocument = async (deps: SendDocumentDeps, ctx: AuthContext, doc
   // once the render lands (the frontend send flow re-invokes /send). This also
   // makes the API-side fileId knowable: the worker generates it at store time, so
   // the ref can only be attached after the render completes.
-  const clean = await findCleanPdf(deps.db, deps.ownerType, docId);
+  const clean = await findCleanPdf(deps.db, ctx.accountId, deps.ownerType, docId);
   if (!clean) {
     const { jobId } = await deps.pdfService.enqueue(ctx, deps.ownerType, docId);
     return { status: "pending", pdfJobId: jobId, pdfPending: true };

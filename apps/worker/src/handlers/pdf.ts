@@ -750,35 +750,35 @@ interface StoredContract extends ContractView {
   id: string;
 }
 
-const fetchInvoice = async (id: string): Promise<StoredInvoice | null> => {
+const fetchInvoice = async (id: string, accountId: string): Promise<StoredInvoice | null> => {
   const db = (await getMongo()).db();
   const doc = await db
     .collection<StoredInvoice>("invoices")
-    .findOne({ id, deletedAt: null } as never, { projection: { _id: 0 } });
+    .findOne({ id, accountId, deletedAt: null } as never, { projection: { _id: 0 } });
   return (doc as StoredInvoice | null) ?? null;
 };
 
-const fetchQuote = async (id: string): Promise<StoredQuote | null> => {
+const fetchQuote = async (id: string, accountId: string): Promise<StoredQuote | null> => {
   const db = (await getMongo()).db();
   const doc = await db
     .collection<StoredQuote>("quotes")
-    .findOne({ id, deletedAt: null } as never, { projection: { _id: 0 } });
+    .findOne({ id, accountId, deletedAt: null } as never, { projection: { _id: 0 } });
   return (doc as StoredQuote | null) ?? null;
 };
 
-const fetchProforma = async (id: string): Promise<StoredProforma | null> => {
+const fetchProforma = async (id: string, accountId: string): Promise<StoredProforma | null> => {
   const db = (await getMongo()).db();
   const doc = await db
     .collection<StoredProforma>("proformas")
-    .findOne({ id, deletedAt: null } as never, { projection: { _id: 0 } });
+    .findOne({ id, accountId, deletedAt: null } as never, { projection: { _id: 0 } });
   return (doc as StoredProforma | null) ?? null;
 };
 
-const fetchCreditNote = async (id: string): Promise<StoredCreditNote | null> => {
+const fetchCreditNote = async (id: string, accountId: string): Promise<StoredCreditNote | null> => {
   const db = (await getMongo()).db();
   const doc = await db
     .collection<StoredCreditNote>("creditNotes")
-    .findOne({ id, deletedAt: null } as never, { projection: { _id: 0 } });
+    .findOne({ id, accountId, deletedAt: null } as never, { projection: { _id: 0 } });
   return (doc as StoredCreditNote | null) ?? null;
 };
 
@@ -786,7 +786,7 @@ const fetchContract = async (id: string, accountId: string): Promise<StoredContr
   const db = (await getMongo()).db();
   const doc = (await db
     .collection<StoredContract>("contracts")
-    .findOne({ id, deletedAt: null } as never, { projection: { _id: 0 } })) as StoredContract | null;
+    .findOne({ id, accountId, deletedAt: null } as never, { projection: { _id: 0 } })) as StoredContract | null;
   if (!doc) return null;
   // Contracts carry no embedded client snapshot — resolve the live client so
   // the rendered PDF shows the client's NAME (never the raw id). Archived
@@ -1050,6 +1050,7 @@ const resolveBrandingView = (raw: RawBrandingSources, locale: string, companyLog
 // ── FileObject write (matches the shape BaseRepository persists / FileService reads) ──
 
 const upsertFileObject = async (fields: {
+  accountId: string;
   ownerType: string;
   ownerId: string;
   filename: string;
@@ -1061,7 +1062,13 @@ const upsertFileObject = async (fields: {
   const ts = new Date().toISOString();
   const newId = new ObjectId().toHexString();
   const result = await db.collection(FILES_COLLECTION).findOneAndUpdate(
-    { ownerType: fields.ownerType, ownerId: fields.ownerId, contentType: PDF_CONTENT_TYPE, deletedAt: null } as never,
+    {
+      accountId: fields.accountId,
+      ownerType: fields.ownerType,
+      ownerId: fields.ownerId,
+      contentType: PDF_CONTENT_TYPE,
+      deletedAt: null,
+    } as never,
     {
       $set: {
         filename: fields.filename,
@@ -1074,6 +1081,7 @@ const upsertFileObject = async (fields: {
       $inc: { version: 1 },
       $setOnInsert: {
         id: newId,
+        accountId: fields.accountId,
         ownerType: fields.ownerType,
         ownerId: fields.ownerId,
         contentType: PDF_CONTENT_TYPE,
@@ -1132,7 +1140,7 @@ export const pdfHandler = async (payload: PdfJob, ctx: ProcessorContext): Promis
   let docNumber: string;
 
   if (documentType === "invoice") {
-    const invoice = await fetchInvoice(documentId);
+    const invoice = await fetchInvoice(documentId, accountId);
     if (!invoice) throw new AppError("PDF_GENERATION_FAILED", `Invoice not found: ${documentId}`);
     docNumber = invoice.invoiceNumber ?? `invoice-${documentId}`;
     const { locale, branding } = brandingFor(invoice.clientSnapshot?.preferredLanguage);
@@ -1142,19 +1150,19 @@ export const pdfHandler = async (payload: PdfJob, ctx: ProcessorContext): Promis
     // carry their own snapshot too; quotes/credit notes/contracts print none.
     html = renderInvoiceHtml(resolved, { ...branding, bankLines: bankLinesFromSnapshot(invoice.bankSnapshot) }, locale);
   } else if (documentType === "quote") {
-    const quote = await fetchQuote(documentId);
+    const quote = await fetchQuote(documentId, accountId);
     if (!quote) throw new AppError("PDF_GENERATION_FAILED", `Quote not found: ${documentId}`);
     docNumber = quote.quoteNumber ?? `quote-${documentId}`;
     const { locale, branding } = brandingFor(quote.clientSnapshot?.preferredLanguage);
     html = renderQuoteHtml(resolveDocText(quote, branding, docNumber), branding, locale);
   } else if (documentType === "proforma") {
-    const proforma = await fetchProforma(documentId);
+    const proforma = await fetchProforma(documentId, accountId);
     if (!proforma) throw new AppError("PDF_GENERATION_FAILED", `Proforma not found: ${documentId}`);
     docNumber = proforma.proformaNumber ?? `proforma-${documentId}`;
     const { locale, branding } = brandingFor(proforma.clientSnapshot?.preferredLanguage);
     html = renderProformaHtml(resolveDocText(proforma, branding, docNumber), branding, locale);
   } else if (documentType === "credit-note") {
-    const creditNote = await fetchCreditNote(documentId);
+    const creditNote = await fetchCreditNote(documentId, accountId);
     if (!creditNote) throw new AppError("PDF_GENERATION_FAILED", `Credit note not found: ${documentId}`);
     docNumber = creditNote.creditNoteNumber ?? `credit-note-${documentId}`;
     const { locale, branding } = brandingFor(creditNote.clientSnapshot?.preferredLanguage);
@@ -1183,13 +1191,21 @@ export const pdfHandler = async (payload: PdfJob, ctx: ProcessorContext): Promis
       logger.error({ queue: "pdf", documentType, documentId, err }, "chromium unavailable — ships in worker image; failing to retry/DLQ");
       throw new AppError("PDF_GENERATION_FAILED", "Chromium unavailable — cannot render PDF");
     }
-    const page = await browser.newPage();
+    // Isolated, script-free context with ALL network blocked except data:/about:.
+    // The HTML embeds admin-configured raw fragments (header/footer), so the
+    // renderer must never reach internal hosts (SSRF) or file:// URLs.
+    const context = await browser.newContext({ javaScriptEnabled: false, serviceWorkers: "block" });
+    await context.route("**/*", (route) => {
+      const url = route.request().url();
+      return url.startsWith("data:") || url.startsWith("about:") ? route.continue() : route.abort();
+    });
+    const page = await context.newPage();
     try {
       await page.setContent(html, { waitUntil: "networkidle" });
       const bytes = await page.pdf({ format: "A4", printBackground: true });
       pdf = Buffer.from(bytes);
     } finally {
-      await page.close();
+      await context.close();
     }
   } catch (err) {
     if (err instanceof AppError) throw err;
@@ -1211,6 +1227,7 @@ export const pdfHandler = async (payload: PdfJob, ctx: ProcessorContext): Promis
   }
 
   const fileId = await upsertFileObject({
+    accountId,
     ownerType: documentType,
     ownerId: documentId,
     filename: `${docNumber}.pdf`,

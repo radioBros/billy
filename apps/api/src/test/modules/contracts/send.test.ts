@@ -189,6 +189,7 @@ const baseContract = (overrides: Doc = {}): Doc => {
 const cleanPdfFile = (): Doc => {
   return {
     id: "file-ct-pdf-1",
+    accountId: "default",
     ownerType: "contract",
     ownerId: "ct-1",
     contentType: "application/pdf",

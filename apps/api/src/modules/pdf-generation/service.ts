@@ -14,6 +14,15 @@ import type { QueueRegistry } from "@/platform/queue.js";
 
 export type PdfDocumentType = "invoice" | "quote" | "proforma" | "credit-note" | "contract";
 
+/** Mongo collection holding each PDF-able document type (used for tenancy checks). */
+export const PDF_OWNER_COLLECTIONS: Record<PdfDocumentType, string> = {
+  invoice: "invoices",
+  quote: "quotes",
+  proforma: "proformas",
+  "credit-note": "creditNotes",
+  contract: "contracts",
+};
+
 export class PdfService {
   readonly #queue: QueueRegistry;
 

@@ -677,10 +677,15 @@ const resolveCleanExtras = async (
 };
 
 /** Latest clean PDF for a rendered occurrence (mirrors send-document.findCleanPdf). */
-const findCleanOccurrencePdf = async (db: Db, ownerType: "invoice" | "proforma", ownerId: string): Promise<PdfFileDoc | null> => {
+const findCleanOccurrencePdf = async (
+  db: Db,
+  ownerType: "invoice" | "proforma",
+  ownerId: string,
+  accountId: string,
+): Promise<PdfFileDoc | null> => {
   const rows = (await db
     .collection("files")
-    .find({ ownerType, ownerId, contentType: "application/pdf", deletedAt: null } as never, { projection: { _id: 0 } })
+    .find({ ownerType, ownerId, accountId, contentType: "application/pdf", deletedAt: null } as never, { projection: { _id: 0 } })
     .sort({ createdAt: -1 })
     .limit(1)
     .toArray()) as unknown as PdfFileDoc[];
@@ -703,7 +708,7 @@ const sendPendingOccurrence = async (
     ctx.logger.warn({ docId: occ.id }, "auto-send: no recipient — skipping (config requires `to`)");
     return false;
   }
-  const clean = await findCleanOccurrencePdf(db, ownerType, occ.id);
+  const clean = await findCleanOccurrencePdf(db, ownerType, occ.id, occ.accountId);
   if (!clean) {
     // PDF not ready yet — re-enqueue the render and leave pending for the next tick.
     try {
