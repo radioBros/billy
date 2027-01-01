@@ -17,6 +17,18 @@ const routes: RouteRecordRaw[] = [
     meta: { public: true, title: "Sign in" },
   },
   {
+    path: "/forgot-password",
+    name: "forgot-password",
+    component: () => import("@/pages/ForgotPassword.vue"),
+    meta: { public: true, title: "Reset password" },
+  },
+  {
+    path: "/reset-password",
+    name: "reset-password",
+    component: () => import("@/pages/ResetPassword.vue"),
+    meta: { public: true, title: "Choose a new password" },
+  },
+  {
     path: "/",
     component: () => import("@/layouts/AppShell.vue"),
     children: [
@@ -303,6 +315,11 @@ router.beforeEach(async (to) => {
   // Already signed in but hitting /login → send to dashboard.
   if (isPublic && auth.isAuthenticated && to.name === "login") {
     return { path: "/" };
+  }
+  // Admin-set / first-run password: until it is changed, every protected route
+  // leads to the password screen (the API also refuses writes until then).
+  if (!isPublic && auth.principal?.mustChangePassword && to.path !== "/settings/customization") {
+    return { path: "/settings/customization", query: { mustChangePassword: "1" } };
   }
   // Capability gate: a route may require a capability;
   // an authenticated user lacking it is redirected home rather than shown the page.

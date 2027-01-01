@@ -8,6 +8,10 @@ import { i18n } from "@/plugins/i18n";
 import InvoicesList from "@/pages/invoices/InvoicesList.vue";
 import * as apiClient from "@/api/client";
 
+// The year under test is the CURRENT year (the period bar defaults to it), so the
+// suite keeps passing across New Year.
+const CUR = new Date().getFullYear();
+
 const vuetify = createVuetify({ components, directives });
 
 vi.mock("vue-router", () => ({
@@ -16,7 +20,7 @@ vi.mock("vue-router", () => ({
 }));
 
 const TOTALS = Array.from({ length: 12 }, (_, i) => ({
-  month: `2026-${String(i + 1).padStart(2, "0")}`,
+  month: `${CUR}-${String(i + 1).padStart(2, "0")}`,
   monthNumber: i + 1,
   count: i === 5 ? 5 : 0,
   totals: i === 5 ? { EUR: 108800 } : {},
@@ -44,7 +48,7 @@ beforeEach(() => {
   setActivePinia(createPinia());
   i18n.global.locale.value = "en";
   vi.spyOn(apiClient.api, "get").mockImplementation((path: string) => {
-    if (path.includes("/years")) return Promise.resolve({ minYear: 2024, maxYear: 2026 });
+    if (path.includes("/years")) return Promise.resolve({ minYear: 2024, maxYear: CUR });
     if (path.includes("monthly-totals")) return Promise.resolve(TOTALS);
     if (path.includes("settings")) return Promise.resolve({});
     return Promise.resolve([]);
@@ -74,7 +78,7 @@ describe("InvoicesList with PeriodBar", () => {
     );
     expect(invoiceCall).toBeTruthy();
     const query = invoiceCall![1] as Record<string, string>;
-    expect(query["issueDate[gte]"]).toBe("2026-01-01");
-    expect(query["issueDate[lte]"]).toBe("2026-12-31");
+    expect(query["issueDate[gte]"]).toBe(`${CUR}-01-01`);
+    expect(query["issueDate[lte]"]).toBe(`${CUR}-12-31`);
   });
 });

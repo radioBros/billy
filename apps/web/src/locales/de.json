@@ -1233,7 +1233,9 @@
       "twoFactorRequired": "Zwei-Faktor-Authentifizierung ist erforderlich.",
       "challengeExpired": "Diese Anmeldeanfrage ist abgelaufen. Bitte melde dich erneut an.",
       "generic": "Anmeldung fehlgeschlagen. Bitte versuche es erneut."
-    }
+    },
+    "forgotPassword": "Passwort vergessen?",
+    "passwordResetDone": "Dein Passwort wurde geändert. Melde dich mit dem neuen Passwort an."
   },
   "userSettings": {
     "mustChangePasswordNotice": "Du musst dein Passwort ändern, bevor du fortfährst.",
@@ -1243,11 +1245,11 @@
       "current": "Aktuelles Passwort",
       "new": "Neues Passwort",
       "confirm": "Neues Passwort bestätigen",
-      "minHint": "Mindestens 8 Zeichen.",
+      "minHint": "Mindestens 12 Zeichen.",
       "save": "Passwort ändern",
       "saved": "Passwort geändert.",
       "errors": {
-        "tooShort": "Das neue Passwort muss mindestens 8 Zeichen lang sein.",
+        "tooShort": "Das neue Passwort muss mindestens 12 Zeichen lang sein.",
         "mismatch": "Die neuen Passwörter stimmen nicht überein.",
         "wrongCurrent": "Dein aktuelles Passwort ist falsch.",
         "generic": "Passwort konnte nicht geändert werden."
@@ -1317,7 +1319,7 @@
       "displayName": "Anzeigename",
       "role": "Rolle",
       "password": "Anfangspasswort",
-      "passwordHint": "Mindestens 8 Zeichen.",
+      "passwordHint": "Mindestens 12 Zeichen.",
       "status": "Status",
       "capabilities": "Berechtigungen"
     },
@@ -1333,7 +1335,7 @@
       "title": "Passwort zurücksetzen",
       "hint": "Lege ein neues Passwort für {name} fest. Es kann nach der Anmeldung geändert werden.",
       "newPassword": "Neues Passwort",
-      "tooShort": "Das Passwort muss mindestens 8 Zeichen lang sein.",
+      "tooShort": "Das Passwort muss mindestens 12 Zeichen lang sein.",
       "done": "Passwort zurückgesetzt."
     },
     "delete": {
@@ -1347,6 +1349,13 @@
       "lastAdmin": "Du kannst den letzten Administrator nicht entfernen.",
       "capabilityDenied": "Du kannst keine Berechtigungen erteilen, die du nicht hast.",
       "generic": "Benutzer konnte nicht gespeichert werden."
+    },
+    "twoFactorReset": {
+      "action": "Zwei-Faktor zurücksetzen",
+      "title": "Zwei-Faktor-Authentifizierung zurücksetzen",
+      "message": "Zwei-Faktor-Authentifizierung für {name} ausschalten? Nur nach Prüfung der Identität (z. B. Handy und Backup-Codes verloren). Alle Sitzungen werden beendet; 2FA kann nach der Anmeldung neu eingerichtet werden.",
+      "confirm": "2FA zurücksetzen",
+      "done": "Zwei-Faktor-Authentifizierung zurückgesetzt."
     }
   },
   "pwa": {
@@ -1394,7 +1403,15 @@
     "intBetween": "Geben Sie eine ganze Zahl zwischen {min} und {max} ein",
     "amountPositive": "Geben Sie einen Betrag größer als 0 ein",
     "slugInvalid": "2–48 Kleinbuchstaben, Ziffern oder Bindestriche (kein Bindestrich am Anfang oder Ende)",
-    "passwordMinLength": "Das Passwort muss mindestens {min} Zeichen lang sein"
+    "passwordMinLength": "Das Passwort muss mindestens {min} Zeichen lang sein",
+    "passwordTooShort": "Mindestens 12 Zeichen verwenden",
+    "passwordTooLong": "Höchstens 200 Zeichen verwenden",
+    "passwordCommon": "Dieses Passwort ist zu verbreitet — wähle ein anderes",
+    "passwordContainsEmail": "Das Passwort darf deine E-Mail-Adresse nicht enthalten",
+    "passwordRepetitive": "Das Passwort ist zu gleichförmig",
+    "passwordSameAsCurrent": "Das neue Passwort muss sich vom aktuellen unterscheiden",
+    "passwordMismatch": "Die Passwörter stimmen nicht überein",
+    "codeSixDigits": "Gib den 6-stelligen Code ein"
   },
   "accounts": {
     "title": "Konten",
@@ -1587,7 +1604,9 @@
       "UNAUTHENTICATED": "Sie sind nicht angemeldet — bitte erneut anmelden",
       "UNSUPPORTED_FILE_TYPE": "Dieser Dateityp wird nicht unterstützt",
       "VALIDATION_FAILED": "Einige Felder sind ungültig",
-      "VERSION_CONFLICT": "Dieser Datensatz wurde von jemand anderem geändert — Seite neu laden und erneut versuchen"
+      "VERSION_CONFLICT": "Dieser Datensatz wurde von jemand anderem geändert — Seite neu laden und erneut versuchen",
+      "PASSWORD_CHANGE_REQUIRED": "Du musst dein Passwort ändern, bevor du fortfährst",
+      "RESET_TOKEN_INVALID": "Dieser Link ist ungültig oder abgelaufen"
     }
   },
   "einvoicing": {
@@ -2226,5 +2245,26 @@
       "last30d": "Letzte 30 Tage",
       "custom": "Benutzerdefiniert"
     }
+  },
+  "passwordReset": {
+    "forgotTitle": "Passwort zurücksetzen",
+    "forgotIntro": "Gib die E-Mail-Adresse deines Kontos ein. Falls es existiert, senden wir dir einen Link, um ein neues Passwort zu wählen.",
+    "sendLink": "Link senden",
+    "sentTitle": "Prüfe dein Postfach",
+    "sentBody": "Falls ein Konto für {email} existiert, ist ein Link unterwegs. Er läuft in 30 Minuten ab — sieh auch im Spam-Ordner nach.",
+    "backToLogin": "Zurück zur Anmeldung",
+    "resetTitle": "Neues Passwort wählen",
+    "resetIntro": "Lege ein neues Passwort für {email} fest.",
+    "newPassword": "Neues Passwort",
+    "confirmPassword": "Neues Passwort bestätigen",
+    "policyHint": "Mindestens 12 Zeichen. Ein paar zusammenhanglose Wörter ergeben ein starkes, gut merkbares Passwort.",
+    "twoFactorHint": "Dein Konto nutzt Zwei-Faktor-Authentifizierung. Gib den 6-stelligen Code aus deiner Authenticator-App oder einen Backup-Code ein.",
+    "submit": "Neues Passwort speichern",
+    "invalidTitle": "Dieser Link ist ungültig oder abgelaufen",
+    "invalidBody": "Links funktionieren nur einmal und laufen nach 30 Minuten ab. Fordere einen neuen an.",
+    "requestNew": "Neuen Link anfordern",
+    "lostTwoFactor": "Authenticator und Backup-Codes verloren? Bitte einen Administrator, deine Zwei-Faktor-Authentifizierung zurückzusetzen.",
+    "invalidCode": "Der Code ist falsch oder wurde bereits verwendet.",
+    "genericError": "Etwas ist schiefgelaufen. Bitte versuche es erneut."
   }
 }

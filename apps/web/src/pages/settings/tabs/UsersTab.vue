@@ -17,8 +17,10 @@ import { confirm } from "@/composables/useConfirm";
 import { useIsMobile } from "@/composables/useIsMobile";
 import validations from "@/constants/validations";
 import type { VuetifyFormRef } from "@/composables/useFormSubmit";
+import { useAuthStore } from "@/stores/auth";
 
 const { t } = useI18n();
+const auth = useAuthStore();
 const notify = inject(SNACKBAR_KEY, NOOP_NOTIFY);
 const { fieldErrors, applyError, clear } = useFieldErrors();
 const isMobile = useIsMobile();
@@ -187,10 +189,6 @@ const doReset = async (): Promise<void> => {
   if (!resetTarget.value) return;
   resetError.value = null;
   if (resetFormRef.value && !(await resetFormRef.value.validate()).valid) return;
-  if (resetPassword.value.length < 8) {
-    resetError.value = t("users.reset.tooShort");
-    return;
-  }
   resetting.value = true;
   try {
     const updated = await api.post<SafeUser>(`/v1/users/${resetTarget.value.id}/reset-password`, {
@@ -206,6 +204,27 @@ const doReset = async (): Promise<void> => {
     resetting.value = false;
   }
 };
+
+// ── Reset two-factor (recovery for a user who lost authenticator + backup codes) ──
+const resetTwoFactor = async (u: SafeUser): Promise<void> => {
+  const ok = await confirm({
+    title: t("users.twoFactorReset.title"),
+    message: t("users.twoFactorReset.message", { name: u.displayName || u.email }),
+    confirmText: t("users.twoFactorReset.confirm"),
+    tone: "error",
+  });
+  if (!ok) return;
+  try {
+    const updated = await api.post<SafeUser>(`/v1/users/${u.id}/reset-two-factor`, {});
+    const idx = users.value.findIndex((x) => x.id === updated.id);
+    if (idx >= 0) users.value[idx] = updated;
+    notify(t("users.twoFactorReset.done"));
+  } catch (err) {
+    listError.value = messageForWrite(err);
+  }
+};
+/** 2FA can be reset for another user who has it on (never for yourself — use your own settings). */
+const canResetTwoFactor = (u: SafeUser): boolean => u.totpEnabled && u.id !== (auth.principal?.id ?? auth.principal?.userId);
 
 // ── Disable / delete ───────────────────────────────────────────────────────────
 const toggleStatus = async (u: SafeUser): Promise<void> => {
@@ -299,6 +318,13 @@ onMounted(() => {
               <v-list-item prepend-icon="mdi-pencil-outline" :title="t('common.edit')" @click="openEdit(u)" />
               <v-list-item prepend-icon="mdi-lock-reset" :title="t('users.reset.action')" @click="openReset(u)" />
               <v-list-item
+                v-if="canResetTwoFactor(u)"
+                prepend-icon="mdi-shield-off-outline"
+                :title="t('users.twoFactorReset.action')"
+                data-test="user-reset-2fa"
+                @click="resetTwoFactor(u)"
+              />
+              <v-list-item
                 :prepend-icon="u.status === 'active' ? 'mdi-account-off-outline' : 'mdi-account-check-outline'"
                 :title="u.status === 'active' ? t('users.disable') : t('users.enable')"
                 @click="toggleStatus(u)"
@@ -359,6 +385,20 @@ onMounted(() => {
               <v-list density="compact">
                 <v-list-item prepend-icon="mdi-pencil-outline" :title="t('common.edit')" @click="openEdit(u)" />
                 <v-list-item prepend-icon="mdi-lock-reset" :title="t('users.reset.action')" @click="openReset(u)" />
+                <v-list-item
+                  v-if="canResetTwoFactor(u)"
+                  prepend-icon="mdi-shield-off-outline"
+                  :title="t('users.twoFactorReset.action')"
+                  data-test="user-reset-2fa"
+                  @click="resetTwoFactor(u)"
+                />
+              <v-list-item
+                v-if="canResetTwoFactor(u)"
+                prepend-icon="mdi-shield-off-outline"
+                :title="t('users.twoFactorReset.action')"
+                data-test="user-reset-2fa"
+                @click="resetTwoFactor(u)"
+              />
                 <v-list-item
                   :prepend-icon="u.status === 'active' ? 'mdi-account-off-outline' : 'mdi-account-check-outline'"
                   :title="u.status === 'active' ? t('users.disable') : t('users.enable')"

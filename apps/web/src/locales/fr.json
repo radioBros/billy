@@ -1233,7 +1233,9 @@
       "twoFactorRequired": "L'authentification à deux facteurs est requise.",
       "challengeExpired": "Cette demande de connexion a expiré. Veuillez vous reconnecter.",
       "generic": "Échec de la connexion. Veuillez réessayer."
-    }
+    },
+    "forgotPassword": "Mot de passe oublié ?",
+    "passwordResetDone": "Votre mot de passe a été modifié. Connectez-vous avec le nouveau."
   },
   "userSettings": {
     "mustChangePasswordNotice": "Vous devez changer votre mot de passe avant de continuer.",
@@ -1243,11 +1245,11 @@
       "current": "Mot de passe actuel",
       "new": "Nouveau mot de passe",
       "confirm": "Confirmer le nouveau mot de passe",
-      "minHint": "Au moins 8 caractères.",
+      "minHint": "Au moins 12 caractères.",
       "save": "Changer le mot de passe",
       "saved": "Mot de passe changé.",
       "errors": {
-        "tooShort": "Le nouveau mot de passe doit comporter au moins 8 caractères.",
+        "tooShort": "Le nouveau mot de passe doit comporter au moins 12 caractères.",
         "mismatch": "Les nouveaux mots de passe ne correspondent pas.",
         "wrongCurrent": "Votre mot de passe actuel est incorrect.",
         "generic": "Impossible de changer votre mot de passe."
@@ -1317,7 +1319,7 @@
       "displayName": "Nom affiché",
       "role": "Rôle",
       "password": "Mot de passe initial",
-      "passwordHint": "Au moins 8 caractères.",
+      "passwordHint": "Au moins 12 caractères.",
       "status": "Statut",
       "capabilities": "Autorisations"
     },
@@ -1333,7 +1335,7 @@
       "title": "Réinitialiser le mot de passe",
       "hint": "Définissez un nouveau mot de passe pour {name}. Il pourra le changer après connexion.",
       "newPassword": "Nouveau mot de passe",
-      "tooShort": "Le mot de passe doit comporter au moins 8 caractères.",
+      "tooShort": "Le mot de passe doit comporter au moins 12 caractères.",
       "done": "Mot de passe réinitialisé."
     },
     "delete": {
@@ -1347,6 +1349,13 @@
       "lastAdmin": "Vous ne pouvez pas supprimer le dernier administrateur.",
       "capabilityDenied": "Vous ne pouvez pas accorder des autorisations que vous n'avez pas.",
       "generic": "Impossible d'enregistrer l'utilisateur."
+    },
+    "twoFactorReset": {
+      "action": "Réinitialiser la double authentification",
+      "title": "Réinitialiser la double authentification",
+      "message": "Désactiver la double authentification de {name} ? À faire uniquement après avoir vérifié son identité (ex. téléphone et codes perdus). Toutes ses sessions seront fermées ; il pourra la réactiver après connexion.",
+      "confirm": "Réinitialiser la 2FA",
+      "done": "Double authentification réinitialisée."
     }
   },
   "pwa": {
@@ -1394,7 +1403,15 @@
     "intBetween": "Saisissez un nombre entier entre {min} et {max}",
     "amountPositive": "Saisissez un montant supérieur à 0",
     "slugInvalid": "2 à 48 lettres minuscules, chiffres ou tirets (pas de tiret au début ni à la fin)",
-    "passwordMinLength": "Le mot de passe doit contenir au moins {min} caractères"
+    "passwordMinLength": "Le mot de passe doit contenir au moins {min} caractères",
+    "passwordTooShort": "Utilisez au moins 12 caractères",
+    "passwordTooLong": "Utilisez au plus 200 caractères",
+    "passwordCommon": "Ce mot de passe est trop courant — choisissez-en un autre",
+    "passwordContainsEmail": "Le mot de passe ne doit pas contenir votre adresse e-mail",
+    "passwordRepetitive": "Le mot de passe est trop répétitif",
+    "passwordSameAsCurrent": "Le nouveau mot de passe doit être différent de l'actuel",
+    "passwordMismatch": "Les mots de passe ne correspondent pas",
+    "codeSixDigits": "Saisissez le code à 6 chiffres"
   },
   "accounts": {
     "title": "Comptes",
@@ -1587,7 +1604,9 @@
       "UNAUTHENTICATED": "Vous n'êtes pas connecté — reconnectez-vous",
       "UNSUPPORTED_FILE_TYPE": "Ce type de fichier n'est pas pris en charge",
       "VALIDATION_FAILED": "Certains champs sont invalides",
-      "VERSION_CONFLICT": "Cet enregistrement a été modifié par quelqu'un d'autre — rechargez la page et réessayez"
+      "VERSION_CONFLICT": "Cet enregistrement a été modifié par quelqu'un d'autre — rechargez la page et réessayez",
+      "PASSWORD_CHANGE_REQUIRED": "Vous devez changer votre mot de passe avant de continuer",
+      "RESET_TOKEN_INVALID": "Ce lien de réinitialisation est invalide ou a expiré"
     }
   },
   "einvoicing": {
@@ -2226,5 +2245,26 @@
       "last30d": "30 derniers jours",
       "custom": "Personnalisé"
     }
+  },
+  "passwordReset": {
+    "forgotTitle": "Réinitialisez votre mot de passe",
+    "forgotIntro": "Saisissez l'adresse e-mail de votre compte. S'il existe, nous vous enverrons un lien pour choisir un nouveau mot de passe.",
+    "sendLink": "Envoyer le lien",
+    "sentTitle": "Consultez vos e-mails",
+    "sentBody": "Si un compte existe pour {email}, un lien est en route. Il expire dans 30 minutes — vérifiez vos spams si vous ne le voyez pas.",
+    "backToLogin": "Retour à la connexion",
+    "resetTitle": "Choisissez un nouveau mot de passe",
+    "resetIntro": "Définissez un nouveau mot de passe pour {email}.",
+    "newPassword": "Nouveau mot de passe",
+    "confirmPassword": "Confirmez le nouveau mot de passe",
+    "policyHint": "Au moins 12 caractères. Quelques mots sans rapport font un mot de passe solide et facile à retenir.",
+    "twoFactorHint": "Votre compte utilise l'authentification à deux facteurs. Saisissez le code à 6 chiffres de votre application ou un code de secours.",
+    "submit": "Enregistrer le mot de passe",
+    "invalidTitle": "Ce lien est invalide ou a expiré",
+    "invalidBody": "Les liens ne servent qu'une fois et expirent après 30 minutes. Demandez-en un nouveau.",
+    "requestNew": "Demander un nouveau lien",
+    "lostTwoFactor": "Vous avez perdu votre application et vos codes de secours ? Demandez à un administrateur de réinitialiser votre double authentification.",
+    "invalidCode": "Ce code est incorrect ou a déjà été utilisé.",
+    "genericError": "Une erreur est survenue. Veuillez réessayer."
   }
 }

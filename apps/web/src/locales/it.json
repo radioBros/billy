@@ -1233,7 +1233,9 @@
       "twoFactorRequired": "È richiesta l'autenticazione a due fattori.",
       "challengeExpired": "Questa richiesta di accesso è scaduta. Accedi di nuovo.",
       "generic": "Accesso non riuscito. Riprova."
-    }
+    },
+    "forgotPassword": "Password dimenticata?",
+    "passwordResetDone": "La password è stata cambiata. Accedi con la nuova password."
   },
   "userSettings": {
     "mustChangePasswordNotice": "Devi cambiare la password prima di continuare.",
@@ -1243,11 +1245,11 @@
       "current": "Password attuale",
       "new": "Nuova password",
       "confirm": "Conferma nuova password",
-      "minHint": "Almeno 8 caratteri.",
+      "minHint": "Almeno 12 caratteri.",
       "save": "Cambia password",
       "saved": "Password cambiata.",
       "errors": {
-        "tooShort": "La nuova password deve avere almeno 8 caratteri.",
+        "tooShort": "La nuova password deve avere almeno 12 caratteri.",
         "mismatch": "Le nuove password non coincidono.",
         "wrongCurrent": "La password attuale è errata.",
         "generic": "Impossibile cambiare la password."
@@ -1317,7 +1319,7 @@
       "displayName": "Nome visualizzato",
       "role": "Ruolo",
       "password": "Password iniziale",
-      "passwordHint": "Almeno 8 caratteri.",
+      "passwordHint": "Almeno 12 caratteri.",
       "status": "Stato",
       "capabilities": "Autorizzazioni"
     },
@@ -1333,7 +1335,7 @@
       "title": "Reimposta password",
       "hint": "Imposta una nuova password per {name}. Potrà cambiarla dopo l'accesso.",
       "newPassword": "Nuova password",
-      "tooShort": "La password deve avere almeno 8 caratteri.",
+      "tooShort": "La password deve avere almeno 12 caratteri.",
       "done": "Password reimpostata."
     },
     "delete": {
@@ -1347,6 +1349,13 @@
       "lastAdmin": "Non puoi rimuovere l'ultimo amministratore.",
       "capabilityDenied": "Non puoi concedere autorizzazioni che non possiedi.",
       "generic": "Impossibile salvare l'utente."
+    },
+    "twoFactorReset": {
+      "action": "Reimposta due fattori",
+      "title": "Reimposta l'autenticazione a due fattori",
+      "message": "Disattivare l'autenticazione a due fattori per {name}? Fallo solo dopo averne verificato l'identità (es. ha perso telefono e codici di backup). Verrà disconnesso ovunque e potrà riattivarla dopo l'accesso.",
+      "confirm": "Reimposta 2FA",
+      "done": "Autenticazione a due fattori reimpostata."
     }
   },
   "pwa": {
@@ -1394,7 +1403,15 @@
     "intBetween": "Inserisci un numero intero tra {min} e {max}",
     "amountPositive": "Inserisci un importo maggiore di 0",
     "slugInvalid": "2–48 lettere minuscole, cifre o trattini (senza trattino all'inizio o alla fine)",
-    "passwordMinLength": "La password deve contenere almeno {min} caratteri"
+    "passwordMinLength": "La password deve contenere almeno {min} caratteri",
+    "passwordTooShort": "Usa almeno 12 caratteri",
+    "passwordTooLong": "Usa al massimo 200 caratteri",
+    "passwordCommon": "Questa password è troppo comune — scegline un'altra",
+    "passwordContainsEmail": "La password non deve contenere il tuo indirizzo email",
+    "passwordRepetitive": "La password è troppo ripetitiva",
+    "passwordSameAsCurrent": "La nuova password deve essere diversa da quella attuale",
+    "passwordMismatch": "Le password non coincidono",
+    "codeSixDigits": "Inserisci il codice a 6 cifre"
   },
   "accounts": {
     "title": "Account",
@@ -1587,7 +1604,9 @@
       "UNAUTHENTICATED": "Non hai effettuato l'accesso — accedi di nuovo",
       "UNSUPPORTED_FILE_TYPE": "Questo tipo di file non è supportato",
       "VALIDATION_FAILED": "Alcuni campi non sono validi",
-      "VERSION_CONFLICT": "Questo record è stato modificato da qualcun altro — ricarica la pagina e riprova"
+      "VERSION_CONFLICT": "Questo record è stato modificato da qualcun altro — ricarica la pagina e riprova",
+      "PASSWORD_CHANGE_REQUIRED": "Devi cambiare la password prima di continuare",
+      "RESET_TOKEN_INVALID": "Questo link di reimpostazione non è valido o è scaduto"
     }
   },
   "einvoicing": {
@@ -2226,5 +2245,26 @@
       "last30d": "Ultimi 30 giorni",
       "custom": "Personalizzato"
     }
+  },
+  "passwordReset": {
+    "forgotTitle": "Reimposta la password",
+    "forgotIntro": "Inserisci l'indirizzo email del tuo account. Se esiste, ti invieremo un link per scegliere una nuova password.",
+    "sendLink": "Invia link di reimpostazione",
+    "sentTitle": "Controlla la tua email",
+    "sentBody": "Se esiste un account per {email}, il link di reimpostazione è in arrivo. Scade tra 30 minuti — controlla anche lo spam.",
+    "backToLogin": "Torna all'accesso",
+    "resetTitle": "Scegli una nuova password",
+    "resetIntro": "Imposta una nuova password per {email}.",
+    "newPassword": "Nuova password",
+    "confirmPassword": "Conferma nuova password",
+    "policyHint": "Almeno 12 caratteri. Alcune parole scollegate formano una password forte e facile da ricordare.",
+    "twoFactorHint": "Il tuo account usa l'autenticazione a due fattori. Inserisci il codice a 6 cifre dell'app di autenticazione o un codice di backup.",
+    "submit": "Imposta nuova password",
+    "invalidTitle": "Questo link non è valido o è scaduto",
+    "invalidBody": "I link di reimpostazione valgono una sola volta e scadono dopo 30 minuti. Richiedine uno nuovo.",
+    "requestNew": "Richiedi un nuovo link",
+    "lostTwoFactor": "Hai perso l'app di autenticazione e i codici di backup? Chiedi a un amministratore di reimpostare l'autenticazione a due fattori.",
+    "invalidCode": "Il codice è errato o è già stato usato.",
+    "genericError": "Qualcosa è andato storto. Riprova."
   }
 }

@@ -1233,7 +1233,9 @@
       "twoFactorRequired": "A autenticação de dois fatores é obrigatória.",
       "challengeExpired": "Esta solicitação de login expirou. Entre novamente.",
       "generic": "Falha ao entrar. Tente novamente."
-    }
+    },
+    "forgotPassword": "Esqueceu a palavra-passe?",
+    "passwordResetDone": "A sua palavra-passe foi alterada. Inicie sessão com a nova palavra-passe."
   },
   "userSettings": {
     "mustChangePasswordNotice": "Você precisa alterar sua senha antes de continuar.",
@@ -1243,11 +1245,11 @@
       "current": "Senha atual",
       "new": "Nova senha",
       "confirm": "Confirmar nova senha",
-      "minHint": "Pelo menos 8 caracteres.",
+      "minHint": "Pelo menos 12 caracteres.",
       "save": "Alterar senha",
       "saved": "Senha alterada.",
       "errors": {
-        "tooShort": "A nova senha deve ter pelo menos 8 caracteres.",
+        "tooShort": "A nova senha deve ter pelo menos 12 caracteres.",
         "mismatch": "As novas senhas não coincidem.",
         "wrongCurrent": "Sua senha atual está incorreta.",
         "generic": "Não foi possível alterar sua senha."
@@ -1317,7 +1319,7 @@
       "displayName": "Nome de exibição",
       "role": "Função",
       "password": "Senha inicial",
-      "passwordHint": "Pelo menos 8 caracteres.",
+      "passwordHint": "Pelo menos 12 caracteres.",
       "status": "Estado",
       "capabilities": "Permissões"
     },
@@ -1333,7 +1335,7 @@
       "title": "Redefinir senha",
       "hint": "Defina uma nova senha para {name}. Ela pode ser alterada após o login.",
       "newPassword": "Nova senha",
-      "tooShort": "A senha deve ter pelo menos 8 caracteres.",
+      "tooShort": "A senha deve ter pelo menos 12 caracteres.",
       "done": "Senha redefinida."
     },
     "delete": {
@@ -1347,6 +1349,13 @@
       "lastAdmin": "Você não pode remover o último administrador.",
       "capabilityDenied": "Você não pode conceder permissões que não possui.",
       "generic": "Não foi possível salvar o usuário."
+    },
+    "twoFactorReset": {
+      "action": "Repor dois fatores",
+      "title": "Repor a autenticação de dois fatores",
+      "message": "Desativar a autenticação de dois fatores de {name}? Faça-o só após confirmar a identidade (ex.: perdeu o telemóvel e os códigos). Todas as sessões serão terminadas e poderá configurá-la de novo após entrar.",
+      "confirm": "Repor 2FA",
+      "done": "Autenticação de dois fatores reposta."
     }
   },
   "pwa": {
@@ -1394,7 +1403,15 @@
     "intBetween": "Introduza um número inteiro entre {min} e {max}",
     "amountPositive": "Introduza um valor superior a 0",
     "slugInvalid": "2–48 letras minúsculas, dígitos ou hífenes (sem hífen no início ou no fim)",
-    "passwordMinLength": "A palavra-passe deve ter pelo menos {min} caracteres"
+    "passwordMinLength": "A palavra-passe deve ter pelo menos {min} caracteres",
+    "passwordTooShort": "Use pelo menos 12 caracteres",
+    "passwordTooLong": "Use no máximo 200 caracteres",
+    "passwordCommon": "Esta palavra-passe é demasiado comum — escolha outra",
+    "passwordContainsEmail": "A palavra-passe não pode conter o seu endereço de e-mail",
+    "passwordRepetitive": "A palavra-passe é demasiado repetitiva",
+    "passwordSameAsCurrent": "A nova palavra-passe tem de ser diferente da atual",
+    "passwordMismatch": "As palavras-passe não coincidem",
+    "codeSixDigits": "Introduza o código de 6 dígitos"
   },
   "accounts": {
     "title": "Contas",
@@ -1587,7 +1604,9 @@
       "UNAUTHENTICATED": "Não tem sessão iniciada — inicie sessão novamente",
       "UNSUPPORTED_FILE_TYPE": "Este tipo de ficheiro não é suportado",
       "VALIDATION_FAILED": "Alguns campos são inválidos",
-      "VERSION_CONFLICT": "Este registo foi modificado por outra pessoa — recarregue a página e tente novamente"
+      "VERSION_CONFLICT": "Este registo foi modificado por outra pessoa — recarregue a página e tente novamente",
+      "PASSWORD_CHANGE_REQUIRED": "Tem de alterar a sua palavra-passe antes de continuar",
+      "RESET_TOKEN_INVALID": "Esta ligação é inválida ou expirou"
     }
   },
   "einvoicing": {
@@ -2226,5 +2245,26 @@
       "last30d": "Últimos 30 dias",
       "custom": "Personalizado"
     }
+  },
+  "passwordReset": {
+    "forgotTitle": "Redefina a sua palavra-passe",
+    "forgotIntro": "Introduza o endereço de e-mail da sua conta. Se existir, enviaremos uma ligação para escolher uma nova palavra-passe.",
+    "sendLink": "Enviar ligação",
+    "sentTitle": "Verifique o seu e-mail",
+    "sentBody": "Se existir uma conta para {email}, a ligação está a caminho. Expira em 30 minutos — verifique a pasta de spam se não a vir.",
+    "backToLogin": "Voltar ao início de sessão",
+    "resetTitle": "Escolha uma nova palavra-passe",
+    "resetIntro": "Defina uma nova palavra-passe para {email}.",
+    "newPassword": "Nova palavra-passe",
+    "confirmPassword": "Confirme a nova palavra-passe",
+    "policyHint": "Pelo menos 12 caracteres. Algumas palavras sem relação formam uma palavra-passe forte e fácil de lembrar.",
+    "twoFactorHint": "A sua conta usa autenticação de dois fatores. Introduza o código de 6 dígitos da app de autenticação ou um código de recuperação.",
+    "submit": "Definir nova palavra-passe",
+    "invalidTitle": "Esta ligação é inválida ou expirou",
+    "invalidBody": "As ligações funcionam uma vez e expiram após 30 minutos. Peça uma nova.",
+    "requestNew": "Pedir nova ligação",
+    "lostTwoFactor": "Perdeu a app de autenticação e os códigos de recuperação? Peça a um administrador para repor a autenticação de dois fatores.",
+    "invalidCode": "O código está incorreto ou já foi usado.",
+    "genericError": "Algo correu mal. Tente novamente."
   }
 }

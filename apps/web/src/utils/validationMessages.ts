@@ -16,6 +16,13 @@ const CODE_KEYS: Record<string, string> = {
   "currency.invalid": "validations.currencyInvalid",
   "date.due_before_issue": "validations.dueBeforeIssue",
   "date.not_past": "validations.dates.notPast",
+  // Password policy (apps/api/src/modules/auth/password-policy.ts).
+  "password.tooShort": "validations.passwordTooShort",
+  "password.tooLong": "validations.passwordTooLong",
+  "password.common": "validations.passwordCommon",
+  "password.containsEmail": "validations.passwordContainsEmail",
+  "password.repetitive": "validations.passwordRepetitive",
+  "password.sameAsCurrent": "validations.passwordSameAsCurrent",
 };
 
 const t = (key: string, params?: Record<string, unknown>): string =>

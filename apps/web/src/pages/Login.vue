@@ -15,6 +15,7 @@ import { useAuthStore } from "@/stores/auth";
 import { ApiError } from "@/api/client";
 import type { Principal } from "@/types/domain";
 import { useIsMobile } from "@/composables/useIsMobile";
+import validations from "@/constants/validations";
 
 const { t } = useI18n();
 const auth = useAuthStore();
@@ -27,6 +28,9 @@ const password = ref("");
 const showPassword = ref(false);
 const loading = ref(false);
 const errorMessage = ref<string | null>(null);
+// Shown after a successful password reset (/reset-password → /login?reset=1).
+const resetDone = ref(route.query.reset === "1");
+const credentialsForm = ref<{ validate: () => Promise<{ valid: boolean }> } | null>(null);
 
 // 2FA step state. When `pendingToken` is set the code step is shown.
 const step = ref<"credentials" | "twoFactor">("credentials");
@@ -60,7 +64,9 @@ const finishLogin = async (principal: Principal): Promise<void> => {
     await router.push({ path: "/settings/customization", query: { mustChangePassword: "1" } });
     return;
   }
-  const redirect = typeof route.query.redirect === "string" ? route.query.redirect : "/";
+  // Only in-app paths ("/x", never "//host" or "https://…") — no open redirect.
+  const raw = typeof route.query.redirect === "string" ? route.query.redirect : "/";
+  const redirect = raw.startsWith("/") && !raw.startsWith("//") && !raw.startsWith("/\\") ? raw : "/";
   await router.push(redirect);
 };
 
@@ -91,6 +97,8 @@ const toggleBackupCode = (): void => {
 
 const onSubmitCredentials = async (): Promise<void> => {
   errorMessage.value = null;
+  if (credentialsForm.value && !(await credentialsForm.value.validate()).valid) return;
+  resetDone.value = false;
   loading.value = true;
   try {
     const result = await auth.login({ email: email.value, password: password.value });
@@ -155,11 +163,24 @@ const onSubmitTwoFactor = async (): Promise<void> => {
                     {{ errorMessage }}
                   </v-alert>
 
+                  <v-alert
+                    v-if="resetDone && !errorMessage"
+                    type="success"
+                    variant="tonal"
+                    density="compact"
+                    class="mb-4"
+                    role="status"
+                    data-test="login-reset-done"
+                  >
+                    {{ t("login.passwordResetDone") }}
+                  </v-alert>
+
                   <!-- Step 1: credentials -->
-                  <v-form v-if="step === 'credentials'" @submit.prevent="onSubmitCredentials">
+                  <v-form v-if="step === 'credentials'" ref="credentialsForm" @submit.prevent="onSubmitCredentials">
                     <v-text-field
                       v-model="email"
                       :label="t('login.email')"
+                      :rules="validations.required.email"
                       type="email"
                       autocomplete="username"
                       required
@@ -167,6 +188,7 @@ const onSubmitTwoFactor = async (): Promise<void> => {
                     />
                     <v-text-field
                       v-model="password"
+                      :rules="validations.required.loginPassword"
                       :label="t('login.password')"
                       :type="showPassword ? 'text' : 'password'"
                       :append-inner-icon="showPassword ? 'mdi-eye-off' : 'mdi-eye'"
@@ -186,6 +208,11 @@ const onSubmitTwoFactor = async (): Promise<void> => {
                     >
                       {{ t("login.signIn") }}
                     </v-btn>
+                    <div class="text-center mt-3">
+                      <router-link :to="{ name: 'forgot-password' }" class="text-body-2 text-primary" data-test="login-forgot">
+                        {{ t("login.forgotPassword") }}
+                      </router-link>
+                    </div>
                   </v-form>
 
                   <!-- Step 2: 2FA code -->

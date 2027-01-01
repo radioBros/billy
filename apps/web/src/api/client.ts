@@ -52,8 +52,14 @@ export const onUnauthenticated = (handler: UnauthedHandler): void => {
   unauthedHandler = handler;
 };
 
-/** Paths that must NOT trigger the auto-logout (they own the session lifecycle). */
-const AUTH_LIFECYCLE = /\/auth\/(login|logout|me)$/u;
+/**
+ * Paths that must NOT trigger the auto-logout: they own the session lifecycle or
+ * answer a wrong credential/code with a 401 the page handles itself (a wrong
+ * current password or 2FA code must not sign the user out; the public reset
+ * pages have no session at all).
+ */
+const AUTH_LIFECYCLE =
+  /\/auth\/(login|login\/verify-2fa|logout|me|change-password|totp\/(setup|enable|disable)|password-reset\/(request|inspect|confirm))$/u;
 
 const fireUnauthenticated = (path: string): void => {
   if (AUTH_LIFECYCLE.test(path)) return; // login/logout/me handle 401 themselves
