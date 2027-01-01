@@ -30,7 +30,23 @@ type BillySocket = Socket<Record<string, never>, Record<string, never>, Record<s
 export interface RealtimeConfig {
   /** Browser app origin — CORS allow-list for the WS handshake (matches HTTP). */
   APP_URL: string;
+  /** Production refuses every origin but APP_URL's; dev also allows localhost. */
+  isProd?: boolean;
 }
+
+const DEV_LOCAL_ORIGIN = /^https?:\/\/(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/u;
+
+/**
+ * Cross-site WebSocket hijacking guard. CORS covers only the polling transport;
+ * a WebSocket upgrade is not subject to it, and a same-site page (any sibling
+ * subdomain) still gets the SameSite=Lax session cookie on its handshake. So the
+ * handshake's Origin must be the app's own. A request without an Origin is not a
+ * browser, and cannot carry a victim's cookie, so the session check decides it.
+ */
+export const handshakeOriginAllowed = (origin: string | undefined, appUrl: string, isProd: boolean): boolean => {
+  if (!origin) return true;
+  return origin === new URL(appUrl).origin || (!isProd && DEV_LOCAL_ORIGIN.test(origin));
+};
 
 export interface CreateRealtimeDeps {
   httpServer: HttpServer;
@@ -61,6 +77,11 @@ export const createRealtime = (deps: CreateRealtimeDeps): Realtime => {
     // cookie on the WS handshake. Origin is the app URL (never `*`), consistent
     // with the HTTP CORS policy (app.ts).
     cors: { origin: config.APP_URL, credentials: true },
+    allowRequest: (req, callback) => {
+      const ok = handshakeOriginAllowed(req.headers.origin, config.APP_URL, config.isProd ?? true);
+      if (!ok) logger.warn({ origin: req.headers.origin }, "realtime.origin_rejected");
+      callback(null, ok);
+    },
   });
 
   // ── WS1: session-cookie handshake auth (reuse HTTP session resolution) ──────
