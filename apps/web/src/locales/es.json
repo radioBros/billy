@@ -200,6 +200,8 @@
     "editTitle": "Editar factura",
     "detailTitle": "Factura",
     "create": "Crear factura",
+    "saveDraft": "Guardar como borrador",
+    "draftSaved": "Borrador guardado. Puedes completarlo y enviarlo más tarde.",
     "empty": "No se encontraron facturas",
     "draftUnnumbered": "Borrador (sin numerar)",
     "allStatuses": "Todos los estados",

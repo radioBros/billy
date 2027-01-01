@@ -200,6 +200,8 @@
     "editTitle": "Modifier la facture",
     "detailTitle": "Facture",
     "create": "Créer la facture",
+    "saveDraft": "Enregistrer comme brouillon",
+    "draftSaved": "Brouillon enregistré. Vous pourrez le finaliser et l'envoyer plus tard.",
     "empty": "Aucune facture trouvée",
     "draftUnnumbered": "Brouillon (sans numéro)",
     "allStatuses": "Tous les statuts",

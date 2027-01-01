@@ -200,6 +200,8 @@
     "editTitle": "Modifica fattura",
     "detailTitle": "Fattura",
     "create": "Crea fattura",
+    "saveDraft": "Salva come bozza",
+    "draftSaved": "Bozza salvata. Puoi completarla e inviarla in seguito.",
     "empty": "Nessuna fattura trovata",
     "draftUnnumbered": "Bozza (senza numero)",
     "allStatuses": "Tutti gli stati",

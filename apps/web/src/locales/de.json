@@ -200,6 +200,8 @@
     "editTitle": "Rechnung bearbeiten",
     "detailTitle": "Rechnung",
     "create": "Rechnung erstellen",
+    "saveDraft": "Als Entwurf speichern",
+    "draftSaved": "Entwurf gespeichert. Sie können ihn später fertigstellen und senden.",
     "empty": "Keine Rechnungen gefunden",
     "draftUnnumbered": "Entwurf (ohne Nummer)",
     "allStatuses": "Alle Status",

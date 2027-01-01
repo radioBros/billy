@@ -200,6 +200,8 @@
     "editTitle": "Edit invoice",
     "detailTitle": "Invoice",
     "create": "Create invoice",
+    "saveDraft": "Save as draft",
+    "draftSaved": "Draft saved. You can finish and send it later.",
     "empty": "No invoices found",
     "draftUnnumbered": "Draft (unnumbered)",
     "allStatuses": "All statuses",

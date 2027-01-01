@@ -310,6 +310,12 @@ const save = async (): Promise<void> => {
       // Attach the chosen bank account (create only); backend snapshots it.
       if (bankAccountId.value) payload.bankAccountId = bankAccountId.value;
       const created = await api.post<Invoice>("/v1/invoices", payload);
+      if (draftOnly.value) {
+        // "Save as draft": no next-step dialog, straight to the saved draft.
+        toast.success(t("invoices.draftSaved"));
+        await router.push({ name: "invoice-detail", params: { id: created.id } });
+        return;
+      }
       // Don't navigate silently — present the next-step choice (finalize & send /
       // schedule / keep as draft). The dialog owns navigation from here.
       createdInvoice.value = created;
@@ -330,6 +336,17 @@ const save = async (): Promise<void> => {
 const onSendModalToggle = (value: boolean): void => {
   sendModal.value = value;
   if (!value) void goToCreated();
+};
+
+/** "Save as draft" — same validation and POST as Create, minus the completion dialog. */
+const draftOnly = ref(false);
+const saveDraft = async (): Promise<void> => {
+  draftOnly.value = true;
+  try {
+    await submit(save);
+  } finally {
+    draftOnly.value = false;
+  }
 };
 
 const goToCreated = async (): Promise<void> => {
@@ -613,6 +630,18 @@ onMounted(() => {
           @click="preview"
         >
           {{ t("documents.preview") }}
+        </v-btn>
+        <v-btn
+          v-if="!isEdit && !recurrence"
+          variant="tonal"
+          color="secondary"
+          prepend-icon="mdi-file-document-edit-outline"
+          type="button"
+          :disabled="submitting"
+          data-test="invoice-save-draft"
+          @click="saveDraft"
+        >
+          {{ t("invoices.saveDraft") }}
         </v-btn>
         <v-btn
           color="primary"

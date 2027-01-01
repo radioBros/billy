@@ -200,6 +200,8 @@
     "editTitle": "Editar fatura",
     "detailTitle": "Fatura",
     "create": "Criar fatura",
+    "saveDraft": "Guardar como rascunho",
+    "draftSaved": "Rascunho guardado. Pode concluí-lo e enviá-lo mais tarde.",
     "empty": "Nenhuma fatura encontrada",
     "draftUnnumbered": "Rascunho (sem número)",
     "allStatuses": "Todos os estados",
