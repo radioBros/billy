@@ -23,4 +23,8 @@ ENV NODE_ENV=production
 # not a pnpm symlink). Pin to the version in apps/api/package.json.
 RUN npm install --omit=dev --no-package-lock @node-rs/argon2@2.2.2
 
+# Run unprivileged (uid 1000, the image's `node` user). The only host path it
+# writes is the bind-mounted log dir, which must be owned by uid 1000.
+USER node
+
 CMD ["node", "apps/api/dist/index.js"]
