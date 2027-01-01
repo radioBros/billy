@@ -81,6 +81,13 @@ services:
         # Chromium is memory-hungry; cap it. Raise with PDF_CONCURRENCY.
         limits: { memory: 1536M }
 
+  # Opt-in (--profile scale): same authenticated datastore URLs as the worker.
+  scheduler:
+    environment:
+      APP_ENV: production
+      REDIS_URL: redis://:${REDIS_PASSWORD:?set REDIS_PASSWORD in .env}@redis:6379
+      MONGO_URI: mongodb://${MONGO_APP_USER:?set MONGO_APP_USER in .env}:${MONGO_APP_PASSWORD:?set MONGO_APP_PASSWORD in .env}@mongodb:27017/billy?authSource=billy
+
   mongodb:
     # Access control on. The healthcheck's `ping` needs no login.
     command: ["mongod", "--auth"]
