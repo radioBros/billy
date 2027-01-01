@@ -50,6 +50,29 @@ export const verifyTotpCode = (secret: string, code: string): boolean => {
   }
 };
 
+/**
+ * Verify a code AND return the time step it matched (or `null`). With
+ * `afterTimeStep` (the user's last accepted step) a code from that step or an
+ * earlier one is rejected — a TOTP code is single-use even inside its ±30 s
+ * validity window, so a shoulder-surfed / phished code cannot be replayed.
+ */
+export const verifyTotpStep = (secret: string, code: string, afterTimeStep?: number | null): number | null => {
+  const token = code.replace(/\s+/gu, "");
+  if (!/^\d{6}$/u.test(token)) return null;
+  try {
+    const r = verifySync({
+      secret,
+      token,
+      epochTolerance: TOTP_EPOCH_TOLERANCE,
+      ...(typeof afterTimeStep === "number" ? { afterTimeStep } : {}),
+    });
+    // otplib's typing omits timeStep on one union branch; it is always set when valid.
+    return r.valid ? ((r as { timeStep?: number }).timeStep ?? null) : null;
+  } catch {
+    return null;
+  }
+};
+
 // ── Backup codes ─────────────────────────────────────────────────────────────
 
 export const BACKUP_CODE_COUNT = 10;

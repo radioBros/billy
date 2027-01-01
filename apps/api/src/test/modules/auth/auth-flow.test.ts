@@ -23,6 +23,13 @@ class InMemoryUserStore implements UserStore {
     const u = this.byId.get(id);
     if (u) this.byId.set(id, { ...u, ...patch });
   }
+  async incrementCounter(id: string, field: "failedLoginCount" | "totpFailedCount") {
+    const u = this.byId.get(id);
+    if (!u) return 0;
+    const next = (u[field] ?? 0) + 1;
+    this.byId.set(id, { ...u, [field]: next });
+    return next;
+  }
   async countActiveAdmins() {
     return [...this.byId.values()].filter((u) => (u.role === "administrator" || u.role === "sysadmin") && u.status === "active" && !u.deletedAt).length;
   }
@@ -64,8 +71,8 @@ class InMemorySessionStore implements SessionStore {
     const s = this.byId.get(id);
     if (s) this.byId.set(id, { ...s, revokedAt: new Date().toISOString(), revokedReason: reason });
   }
-  async revokeAllForUser(userId: string, reason: RevokedReason) {
-    for (const [id, s] of this.byId) if (s.userId === userId && !s.revokedAt) await this.revoke(id, reason);
+  async revokeAllForUser(userId: string, reason: RevokedReason, exceptSessionId?: string) {
+    for (const [id, s] of this.byId) if (s.userId === userId && !s.revokedAt && id !== exceptSessionId) await this.revoke(id, reason);
   }
 }
 

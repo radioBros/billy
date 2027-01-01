@@ -11,7 +11,11 @@ import { AccountRepository, ACCOUNTS_COLLECTION } from "@/modules/accounts/repos
 import type { Account } from "@/modules/accounts/types.js";
 import { MongoSessionStore, type Session } from "@/modules/auth/sessions.js";
 import { MongoTotpChallengeStore, type TotpChallenge } from "@/modules/auth/totp.js";
-import { AuthService } from "@/modules/auth/auth-service.js";
+import { AuthService, type AuthMailer, type AuthMailLocale } from "@/modules/auth/auth-service.js";
+import { MongoPasswordResetStore, type PasswordResetToken } from "@/modules/auth/password-reset.js";
+import { EmailService } from "@/modules/email/index.js";
+import { RedisRateLimiter } from "@/platform/rate-limit.js";
+import { Redis } from "ioredis";
 import { seedFirstAdmin } from "@/modules/auth/first-run.js";
 import { migrateTenancy } from "@/platform/migrate-tenancy.js";
 import { createRealtime, createSubscribableEmitter } from "@/modules/realtime/index.js";
@@ -68,6 +72,52 @@ const users = new MongoUserStore(mongo.db.collection<User>("users"));
 const sessions = new MongoSessionStore(mongo.db.collection<Session>("sessions"));
 const challenges = new MongoTotpChallengeStore(mongo.db.collection<TotpChallenge>("totp_challenges"));
 const accountsRepo = new AccountRepository(mongo.db.collection<Account>(ACCOUNTS_COLLECTION));
+const resets = new MongoPasswordResetStore(mongo.db.collection<PasswordResetToken>("password_resets"));
+try {
+  await resets.ensureIndexes();
+} catch (err) {
+  logger.warn({ err }, "password_resets: index setup skipped");
+}
+
+// Rate limiter: its own Redis connection that keeps reconnecting (the shared
+// `redis` conn above is a lazy readiness probe that never retries) and fails
+// fast while Redis is down (limiter fails open — see platform/rate-limit.ts).
+const limiterRedis = new Redis(config.REDIS_URL, {
+  maxRetriesPerRequest: 1,
+  enableOfflineQueue: false,
+  connectTimeout: 2000,
+  retryStrategy: (times) => Math.min(times * 500, 5000),
+});
+limiterRedis.on("error", () => {});
+const limiter = new RedisRateLimiter(limiterRedis, logger);
+
+// Auth mail (reset link + "password changed" notice) → the email queue; the
+// worker sends with the user's account SMTP settings (env SMTP as fallback).
+const emailService = new EmailService({ queue: queues, logger });
+const RESET_EXPIRY_LABEL: Record<AuthMailLocale, string> = {
+  en: "30 minutes",
+  es: "30 minutos",
+  it: "30 minuti",
+  fr: "30 minutes",
+  ru: "30 минут",
+  pt: "30 minutos",
+  de: "30 Minuten",
+};
+const authMailer: AuthMailer = {
+  async sendPasswordReset({ to, link, locale, accountId }) {
+    await emailService.send({
+      to,
+      template: "password-reset",
+      data: { resetUrl: link, expiresIn: RESET_EXPIRY_LABEL[locale] },
+      accountId,
+      locale,
+    });
+  },
+  async sendPasswordChanged({ to, resetLink, locale, accountId }) {
+    await emailService.send({ to, template: "password-changed", data: { resetUrl: resetLink }, accountId, locale });
+  },
+};
+
 const authService = new AuthService({
   users,
   sessions,
@@ -77,6 +127,10 @@ const authService = new AuthService({
   encryptionKey: config.DATA_ENCRYPTION_KEY,
   // Sysadmin assume-account flow verifies the target account exists + is active.
   accounts: accountsRepo,
+  limiter,
+  resets,
+  mailer: authMailer,
+  appUrl: config.APP_URL,
 });
 
 // Notification delivery engine: subscribe to the domain-event stream
@@ -166,7 +220,7 @@ for (const sig of ["SIGTERM", "SIGINT"] as const) {
     server.closeIdleConnections();
     void realtime.close().finally(() => {
       server.close(() => {
-        void Promise.allSettled([mongo.close(), redis.close(), queues.close()]).then(() => process.exit(0));
+        void Promise.allSettled([mongo.close(), redis.close(), queues.close(), limiterRedis.quit()]).then(() => process.exit(0));
       });
     });
   });

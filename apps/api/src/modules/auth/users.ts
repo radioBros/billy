@@ -42,6 +42,10 @@ export interface User extends BaseDoc {
   /** Consecutive failed 2FA-code verifications since the last success (lockout). */
   totpFailedCount?: number;
   totpLockedUntil?: string | null;
+  /** Last accepted TOTP time step — a code is never accepted twice (replay defence). */
+  totpLastTimeStep?: number | null;
+  /** When the password was last set (change / reset / admin reset). */
+  passwordChangedAt?: string | null;
 }
 
 export const CapabilitiesSchema = z.object({
@@ -83,13 +87,8 @@ export const defaultCapabilitiesForRole = (role: Role): Capabilities => {
   return role === "administrator" ? fullCapabilities() : noCapabilities();
 };
 
-/**
- * Minimum length for an interactively-set password (change-password, admin
- * reset, create). The login path only requires `NonEmptyString` (it must accept
- * whatever was previously set), but any NEW password must clear this bar.
- */
-export const MIN_PASSWORD_LENGTH = 8;
-export const PasswordPolicy = z.string().min(MIN_PASSWORD_LENGTH, { message: "password.tooShort" }).max(200);
+// Password policy lives in its own module; re-exported here for existing importers.
+export { MIN_PASSWORD_LENGTH, PasswordPolicy } from "@/modules/auth/password-policy.js";
 
 /**
  * The default account id. Used as the fallback tenant for a non-sysadmin user
@@ -191,6 +190,11 @@ export interface UserStore {
   findById(id: string): Promise<User | null>;
   create(user: User): Promise<void>;
   update(id: string, patch: Partial<User>): Promise<void>;
+  /**
+   * Atomically add 1 to a failure counter and return the NEW value. Atomic so
+   * parallel guesses cannot all read the same count and slip past the lockout.
+   */
+  incrementCounter(id: string, field: "failedLoginCount" | "totpFailedCount"): Promise<number>;
   /** Global count of active admins/sysadmins — gates first-run bootstrap. */
   countActiveAdmins(): Promise<number>;
   /** Active administrators WITHIN an account — the per-account last-admin guard. */
@@ -216,6 +220,14 @@ export class MongoUserStore implements UserStore {
   }
   async update(id: string, patch: Partial<User>): Promise<void> {
     await this.col.updateOne({ id }, { $set: { ...patch, updatedAt: new Date().toISOString() } } as never);
+  }
+  async incrementCounter(id: string, field: "failedLoginCount" | "totpFailedCount"): Promise<number> {
+    const res = await this.col.findOneAndUpdate(
+      { id } as never,
+      { $inc: { [field]: 1 }, $set: { updatedAt: new Date().toISOString() } } as never,
+      { returnDocument: "after", projection: { _id: 0, [field]: 1 } },
+    );
+    return Number((res as Record<string, unknown> | null)?.[field] ?? 0);
   }
   async countActiveAdmins(): Promise<number> {
     // Global: counts admins AND sysadmins across the whole stack — gates the

@@ -22,6 +22,7 @@ export const EMAIL_TEMPLATES = {
   invoiceSent: "invoice-sent",
   quoteSent: "quote-sent",
   passwordReset: "password-reset",
+  passwordChanged: "password-changed",
   emailVerification: "email-verification",
   genericNotification: "generic-notification",
 } as const;

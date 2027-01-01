@@ -27,3 +27,19 @@ export const lockoutState = (consecutiveFailures: number): LockoutState => {
   }
   return { locked: false, backoffMs: 0 };
 };
+
+/** Longest a single lockout can last. */
+export const MAX_LOCK_MS = 24 * 60 * 60 * 1000;
+
+/**
+ * Lock duration after `consecutiveFailures` failures: none below MAX_FAILS,
+ * then LOCK_MS doubling with every further failure (15 min, 30 min, 1 h, …),
+ * capped at {@link MAX_LOCK_MS}. The counter only resets on a successful login
+ * or a password reset, so a slow, patient guesser keeps meeting longer locks —
+ * while the real owner can always unlock via "Forgot password".
+ */
+export const lockDurationMs = (consecutiveFailures: number): number => {
+  if (consecutiveFailures < MAX_FAILS) return 0;
+  const exp = Math.min(consecutiveFailures - MAX_FAILS, 10);
+  return Math.min(LOCK_MS * 2 ** exp, MAX_LOCK_MS);
+};

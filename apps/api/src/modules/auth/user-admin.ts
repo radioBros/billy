@@ -5,6 +5,7 @@ import type { AuthContext, Role } from "@billy/types";
 import { Email, NonEmptyString } from "@billy/validation";
 import { assertCapability, type DomainEventEmitter } from "@/platform/service.js";
 import { hashPassword } from "@/modules/auth/password.js";
+import { passwordWeakness } from "@/modules/auth/password-policy.js";
 import {
   type UserStore,
   type User,
@@ -98,6 +99,7 @@ export class UserAdminService {
     assertCapability(ctx, "canManageUsers");
 
     const email = input.email.toLowerCase();
+    assertPolicy(input.password, email);
     if (await this.users.findByEmail(email)) {
       throw new AppError("DUPLICATE_VALUE", "A user with this email already exists");
     }
@@ -184,15 +186,46 @@ export class UserAdminService {
   async resetPassword(ctx: AuthContext, id: string, input: ResetPasswordInput): Promise<SafeUser> {
     assertCapability(ctx, "canManageUsers");
     const user = await this.loadManaged(ctx, id);
+    assertPolicy(input.password, user.email);
 
     await this.users.update(id, {
       passwordHash: await hashPassword(input.password),
+      passwordChangedAt: new Date(this.now()).toISOString(),
       mustChangePassword: true,
       failedLoginCount: 0,
       lockedUntil: null,
     });
     await this.authService.revokeAll(id, "admin_revoked");
     void this.emitter.emit({ name: "user.password_reset", actorId: ctx.userId, entityType: "user", entityId: id });
+    const updated = await this.users.findById(id);
+    return toSafeUser(updated ?? user);
+  }
+
+  /**
+   * Account recovery for a user who lost their authenticator AND backup codes:
+   * clears 2FA so they can sign in with their password and enrol again. Admin
+   * action (canManageUsers, same-account / sysadmin scoping), revokes every
+   * session of the user, and is audit-logged. An admin can't use it on
+   * themselves (that would let a stolen admin session strip its own 2FA).
+   */
+  async resetTwoFactor(ctx: AuthContext, id: string): Promise<SafeUser> {
+    assertCapability(ctx, "canManageUsers");
+    const user = await this.loadManaged(ctx, id);
+    if (user.id === ctx.userId) {
+      throw new AppError("FORBIDDEN", "Use your own security settings to change your two-factor authentication");
+    }
+    if (!user.totpEnabled) throw new AppError("INVALID_STATE_TRANSITION", "Two-factor authentication is not enabled");
+    await this.users.update(id, {
+      totpEnabled: false,
+      totpSecret: null,
+      totpPendingSecret: null,
+      totpBackupCodes: null,
+      totpFailedCount: 0,
+      totpLockedUntil: null,
+      totpLastTimeStep: null,
+    });
+    await this.authService.revokeAll(id, "admin_revoked");
+    void this.emitter.emit({ name: "user.two_factor_reset", actorId: ctx.userId, entityType: "user", entityId: id });
     const updated = await this.users.findById(id);
     return toSafeUser(updated ?? user);
   }
@@ -221,3 +254,13 @@ export class UserAdminService {
     void this.emitter.emit({ name: "user.deleted", actorId: ctx.userId, entityType: "user", entityId: id });
   }
 }
+
+/** Admin-set passwords obey the same policy as self-chosen ones. */
+const assertPolicy = (password: string, email: string): void => {
+  const weakness = passwordWeakness(password, { email });
+  if (weakness) {
+    throw new AppError("VALIDATION_FAILED", "The password does not meet the password policy", {
+      details: { password: `password.${weakness}` },
+    });
+  }
+};

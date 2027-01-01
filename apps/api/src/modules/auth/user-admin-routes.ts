@@ -54,6 +54,10 @@ export const createUsersRouter = (deps: {
     respondOk(ctx, await service.resetPassword(ctx.state.authContext!, ctx.params.id!, input));
   });
 
+  r.post("/:id/reset-two-factor", async (ctx) => {
+    respondOk(ctx, await service.resetTwoFactor(ctx.state.authContext!, ctx.params.id!));
+  });
+
   r.delete("/:id", async (ctx) => {
     await service.softDelete(ctx.state.authContext!, ctx.params.id!);
     respondOk(ctx, { deleted: true });

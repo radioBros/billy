@@ -171,6 +171,16 @@ export class EmailService {
           text: t.textBody({ link, expiry }),
         };
       }
+      case EMAIL_TEMPLATES.passwordChanged: {
+        const link = str(data, "resetUrl");
+        const t = EMAIL_I18N[EMAIL_TEMPLATES.passwordChanged][loc];
+        return {
+          to,
+          subject: t.subject({ link }),
+          html: htmlShell(t.htmlBody({ link: esc(link) })),
+          text: t.textBody({ link }),
+        };
+      }
       case EMAIL_TEMPLATES.emailVerification: {
         const link = str(data, "verifyUrl");
         const code = str(data, "code");

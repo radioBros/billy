@@ -12,7 +12,8 @@ export type RevokedReason =
   | "password_change"
   | "privilege_change"
   | "rotation"
-  | "expired";
+  | "expired"
+  | "password_reset";
 
 export interface Session {
   id: string;
@@ -44,7 +45,8 @@ export interface SessionStore {
   /** Patch arbitrary session fields (e.g. the sysadmin's activeAccountId). */
   update(id: string, patch: Partial<Session>): Promise<void>;
   revoke(id: string, reason: RevokedReason): Promise<void>;
-  revokeAllForUser(userId: string, reason: RevokedReason): Promise<void>;
+  /** Revoke every live session of the user, optionally keeping one (the caller's own). */
+  revokeAllForUser(userId: string, reason: RevokedReason, exceptSessionId?: string): Promise<void>;
 }
 
 export class MongoSessionStore implements SessionStore {
@@ -64,9 +66,9 @@ export class MongoSessionStore implements SessionStore {
   async revoke(id: string, reason: RevokedReason): Promise<void> {
     await this.col.updateOne({ id }, { $set: { revokedAt: new Date().toISOString(), revokedReason: reason } } as never);
   }
-  async revokeAllForUser(userId: string, reason: RevokedReason): Promise<void> {
+  async revokeAllForUser(userId: string, reason: RevokedReason, exceptSessionId?: string): Promise<void> {
     await this.col.updateMany(
-      { userId, revokedAt: null },
+      { userId, revokedAt: null, ...(exceptSessionId ? { id: { $ne: exceptSessionId } } : {}) },
       { $set: { revokedAt: new Date().toISOString(), revokedReason: reason } } as never,
     );
   }
