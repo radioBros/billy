@@ -10,6 +10,8 @@
 set -eu
 
 ARCHIVE="${1:?usage: restore.sh <path-to-billy-*.tar.gz.enc>}"
+# MONGO_URI must carry credentials when MongoDB runs with --auth (production):
+# the app user restores into billy (readWrite + dbAdmin there).
 : "${MONGO_URI:?set MONGO_URI (restore target)}"
 : "${BACKUP_ENCRYPTION_KEY:?set BACKUP_ENCRYPTION_KEY}"
 MINIO_BUCKET="${MINIO_BUCKET:-billy-files}"

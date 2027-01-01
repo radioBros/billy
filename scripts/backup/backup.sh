@@ -12,7 +12,9 @@
 # not a raw volume copy. Run from a host/container that can reach mongodb + garage.
 #
 # Env (from ./.env):
-#   MONGO_URI                 mongodb connection string
+#   MONGO_URI                 mongodb connection string. Production MongoDB runs with
+#                             --auth: include credentials, e.g. the app user
+#                             mongodb://<MONGO_APP_USER>:<MONGO_APP_PASSWORD>@mongodb:27017/billy?authSource=billy
 #   MINIO_ENDPOINT/PORT, MINIO_ACCESS_KEY/SECRET_KEY  object storage (Garage app key)
 #   MINIO_BUCKET              defaults to billy-files
 #   BACKUP_DIR                output dir (default ./data/backups)
