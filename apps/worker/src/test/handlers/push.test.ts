@@ -40,6 +40,12 @@ const makeCollection = (name: string) => {
 
 vi.mock("mongodb", () => {
   class MongoClient {
+    connect() {
+      return Promise.resolve(this);
+    }
+    close() {
+      return Promise.resolve();
+    }
     db() {
       return { collection: (name: string) => makeCollection(name) };
     }

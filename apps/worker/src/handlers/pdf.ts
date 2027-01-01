@@ -4,7 +4,8 @@ import type { PdfJob } from "@billy/types";
 import { Queue } from "bullmq";
 import { Redis } from "ioredis";
 import { Client as MinioClient } from "minio";
-import { MongoClient, ObjectId } from "mongodb";
+import { ObjectId, type MongoClient } from "mongodb";
+import { lazyMongo } from "@/mongo-client.js";
 import { chromium, type Browser } from "playwright";
 import type { ProcessorContext } from "@/processors.js";
 
@@ -626,16 +627,9 @@ const getMinio = (): MinioClient => {
   return minioClient;
 };
 
-/** Lazy Mongo client (short server-selection timeout; reused across jobs). */
-let mongoClient: MongoClient | null = null;
-
-const getMongo = (): MongoClient => {
-  if (!mongoClient) {
-    const uri = process.env.MONGO_URI ?? "mongodb://localhost:27017/billy";
-    mongoClient = new MongoClient(uri, { serverSelectionTimeoutMS: 2000 });
-  }
-  return mongoClient;
-};
+/** Lazy Mongo client (short server-selection timeout; reused across jobs; self-heals a failed connect). */
+const mongo = lazyMongo(() => process.env.MONGO_URI ?? "mongodb://localhost:27017/billy");
+const getMongo = (): Promise<MongoClient> => mongo.get();
 
 /** Lazy recurring-queue producer (mirrors recurring.ts's lazy pattern) — used to
  *  kick an immediate tick when a freshly-rendered PDF belongs to an
@@ -662,7 +656,7 @@ const kickAutoSendIfPending = async (
 ): Promise<void> => {
   if (documentType !== "invoice" && documentType !== "proforma") return;
   try {
-    const db = getMongo().db();
+    const db = (await getMongo()).db();
     const coll = documentType === "invoice" ? "invoices" : "proformas";
     const doc = await db
       .collection(coll)
@@ -757,7 +751,7 @@ interface StoredContract extends ContractView {
 }
 
 const fetchInvoice = async (id: string): Promise<StoredInvoice | null> => {
-  const db = getMongo().db();
+  const db = (await getMongo()).db();
   const doc = await db
     .collection<StoredInvoice>("invoices")
     .findOne({ id, deletedAt: null } as never, { projection: { _id: 0 } });
@@ -765,7 +759,7 @@ const fetchInvoice = async (id: string): Promise<StoredInvoice | null> => {
 };
 
 const fetchQuote = async (id: string): Promise<StoredQuote | null> => {
-  const db = getMongo().db();
+  const db = (await getMongo()).db();
   const doc = await db
     .collection<StoredQuote>("quotes")
     .findOne({ id, deletedAt: null } as never, { projection: { _id: 0 } });
@@ -773,7 +767,7 @@ const fetchQuote = async (id: string): Promise<StoredQuote | null> => {
 };
 
 const fetchProforma = async (id: string): Promise<StoredProforma | null> => {
-  const db = getMongo().db();
+  const db = (await getMongo()).db();
   const doc = await db
     .collection<StoredProforma>("proformas")
     .findOne({ id, deletedAt: null } as never, { projection: { _id: 0 } });
@@ -781,7 +775,7 @@ const fetchProforma = async (id: string): Promise<StoredProforma | null> => {
 };
 
 const fetchCreditNote = async (id: string): Promise<StoredCreditNote | null> => {
-  const db = getMongo().db();
+  const db = (await getMongo()).db();
   const doc = await db
     .collection<StoredCreditNote>("creditNotes")
     .findOne({ id, deletedAt: null } as never, { projection: { _id: 0 } });
@@ -789,7 +783,7 @@ const fetchCreditNote = async (id: string): Promise<StoredCreditNote | null> => 
 };
 
 const fetchContract = async (id: string, accountId: string): Promise<StoredContract | null> => {
-  const db = getMongo().db();
+  const db = (await getMongo()).db();
   const doc = (await db
     .collection<StoredContract>("contracts")
     .findOne({ id, deletedAt: null } as never, { projection: { _id: 0 } })) as StoredContract | null;
@@ -957,7 +951,7 @@ const bankLinesFromSnapshot = (snapshot?: { details: string } | null): string[] 
  */
 const fetchBrandingSources = async (accountId: string): Promise<RawBrandingSources | null> => {
   try {
-    const db = getMongo().db();
+    const db = (await getMongo()).db();
     const settings = db.collection<{ key: string; data: Record<string, unknown> }>("settings");
     // Per-account settings singletons — scope by the rendered document's account.
     const [brandingDoc, businessDoc, documentsDoc, localizationDoc] = await Promise.all([
@@ -1001,7 +995,7 @@ export const resolveLogoDataUri = async (
 ): Promise<string | undefined> => {
   if (!fileId) return undefined;
   try {
-    const db = getMongo().db();
+    const db = (await getMongo()).db();
     const file = await db
       .collection<{ id: string; objectKey: string; contentType: string; scanStatus: string }>(FILES_COLLECTION)
       .findOne({ id: fileId, deletedAt: null, accountId } as never, { projection: { _id: 0 } });
@@ -1063,7 +1057,7 @@ const upsertFileObject = async (fields: {
   objectKey: string;
   uploadedBy: string;
 }): Promise<string> => {
-  const db = getMongo().db();
+  const db = (await getMongo()).db();
   const ts = new Date().toISOString();
   const newId = new ObjectId().toHexString();
   const result = await db.collection(FILES_COLLECTION).findOneAndUpdate(

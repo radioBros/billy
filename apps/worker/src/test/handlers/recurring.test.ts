@@ -228,7 +228,9 @@ describe("recurringTickHandler — scheduled-send finalize", () => {
     const result = await recurringTickHandler({} as never, stubCtx());
 
     expect(result.finalized).toBe(2);
-    expect(finalizedCalls.map((c) => c.number)).toEqual(["1/2026", "2/2026"]);
+    // Finalize re-stamps the issue date to "today", so the {year} token is the current year.
+    const year = new Date().getUTCFullYear();
+    expect(finalizedCalls.map((c) => c.number)).toEqual([`1/${year}`, `2/${year}`]);
     // both docs flipped to finalized
     expect(invoices.every((i) => i.status === "finalized")).toBe(true);
   });

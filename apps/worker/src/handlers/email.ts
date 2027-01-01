@@ -2,7 +2,8 @@ import { createDecipheriv, createHash } from "node:crypto";
 import { AppError, type Logger } from "@billy/shared";
 import type { EmailJob } from "@billy/types";
 import { Client as MinioClient } from "minio";
-import { MongoClient } from "mongodb";
+import type { MongoClient } from "mongodb";
+import { lazyMongo } from "@/mongo-client.js";
 import nodemailer, { type Transporter } from "nodemailer";
 import type { ProcessorContext } from "@/processors.js";
 import { normalizeEmailContent, safeAttachmentFilename } from "@/handlers/email-content.js";
@@ -149,22 +150,19 @@ const readRendered = (data: EmailJob["data"]): { subject: string; html: string; 
 /**
  * Lazy, cached Mongo access for reading the `email` settings doc. The client is
  * created on first use (NEVER at import time — that would fire during tests) and
- * reused. A short server-selection timeout + an "unavailable" cache means that
- * when Mongo is down/unset (e.g. dev, unit tests) the read fails fast and falls
- * through to env → default. The worker only READS settings (never writes).
+ * reused; a failed connect is discarded, not cached (see mongo-client.ts).
+ * MONGO_URI unset (unit tests) → null → env → default. MONGO_URI set but the
+ * read FAILS → throw so BullMQ retries: silently falling back to env SMTP would
+ * send the account's mail through the wrong server / From address (and the old
+ * "unavailable" flag made that permanent after a single transient error).
+ * The worker only READS settings (never writes).
  */
-let cachedClient: MongoClient | null = null;
-let mongoUnavailable = false;
+const mongo = lazyMongo(() => process.env.MONGO_URI ?? "", 2000);
 
 const readEmailSettingsFromDb = async (logger: Logger, accountId: string): Promise<EmailSettingsDbData | null> => {
-  if (mongoUnavailable) return null;
-  const uri = process.env.MONGO_URI;
-  if (!uri) return null;
+  if (!process.env.MONGO_URI) return null;
   try {
-    if (!cachedClient) {
-      cachedClient = new MongoClient(uri, { serverSelectionTimeoutMS: 1000 });
-    }
-    const db = cachedClient.db(); // honors the db name embedded in MONGO_URI
+    const db = (await mongo.get()).db(); // honors the db name embedded in MONGO_URI
     // MUST scope by accountId: settings are PER-ACCOUNT singletons ({ key, accountId }).
     // Reading by `key` alone returns an arbitrary account's SMTP config (e.g. a
     // demo-seed `smtp.demo.local`) and silently sends via the wrong/nonexistent host.
@@ -173,10 +171,8 @@ const readEmailSettingsFromDb = async (logger: Logger, accountId: string): Promi
       .findOne({ key: "email", accountId } as never);
     return (doc?.data as EmailSettingsDbData | undefined) ?? null;
   } catch (err) {
-    // Fail closed to env → default; cache so repeated jobs don't re-stall.
-    mongoUnavailable = true;
-    logger.debug({ queue: "email", err }, "email settings DB read unavailable — using env/default");
-    return null;
+    logger.warn({ queue: "email", err }, "email settings DB read failed — job will retry");
+    throw new AppError("EMAIL_DELIVERY_FAILED", "Email settings unavailable (database unreachable)");
   }
 };
 
@@ -246,10 +242,8 @@ const resolveAttachments = async (refs: EmailJob["attachments"]): Promise<{ file
   if (!uri) {
     throw new AppError("EMAIL_DELIVERY_FAILED", "Cannot resolve email attachments — MONGO_URI unset");
   }
-  if (!cachedClient) {
-    cachedClient = new MongoClient(uri, { serverSelectionTimeoutMS: 1000 });
-  }
-  return Promise.all(refs.map((ref) => resolveAttachment(ref, cachedClient!)));
+  const client = await mongo.get();
+  return Promise.all(refs.map((ref) => resolveAttachment(ref, client)));
 };
 
 export const emailHandler = async (payload: EmailJob, ctx: ProcessorContext): Promise<unknown> => {

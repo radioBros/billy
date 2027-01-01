@@ -36,6 +36,18 @@ const logger = createLogger({
 });
 
 const mongo = createMongo(config.MONGO_URI);
+// Connect BEFORE anything captures `mongo.db` (stores/collections below). If Mongo
+// never becomes reachable, exit non-zero so Docker's restart policy retries —
+// never keep serving with a dead client (see infrastructure/mongo.ts).
+try {
+  await mongo.connect({
+    onRetry: (attempt, err) => logger.warn({ attempt, err }, "mongo: not reachable yet — retrying"),
+  });
+  logger.info("mongo: connected");
+} catch (err) {
+  logger.fatal({ err }, "mongo: unreachable after retries — exiting so the container restarts");
+  process.exit(1);
+}
 const redis = createRedis(config.REDIS_URL);
 const minio = createMinio({
   endPoint: config.MINIO_ENDPOINT,
@@ -145,6 +157,13 @@ for (const sig of ["SIGTERM", "SIGINT"] as const) {
     if (shuttingDown) return;
     shuttingDown = true;
     logger.info({ sig }, "shutting down");
+    // Watchdog: a hung close (keep-alive sockets, BullMQ, Redis) must never leave a
+    // half-shut process serving requests with closed datastore clients.
+    setTimeout(() => {
+      logger.error("shutdown timed out — forcing exit");
+      process.exit(1);
+    }, 10_000).unref();
+    server.closeIdleConnections();
     void realtime.close().finally(() => {
       server.close(() => {
         void Promise.allSettled([mongo.close(), redis.close(), queues.close()]).then(() => process.exit(0));

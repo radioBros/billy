@@ -167,6 +167,12 @@ vi.mock("mongodb", () => {
     }
   }
   class MongoClient {
+    connect() {
+      return Promise.resolve(this);
+    }
+    close() {
+      return Promise.resolve();
+    }
     db() {
       return {
         collection: () => ({ findOne, findOneAndUpdate }),

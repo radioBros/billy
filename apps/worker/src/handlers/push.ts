@@ -1,6 +1,7 @@
 import type { Logger } from "@billy/shared";
 import type { NotificationJob } from "@billy/types";
-import { MongoClient } from "mongodb";
+import type { MongoClient } from "mongodb";
+import { lazyMongo } from "@/mongo-client.js";
 import webpush from "web-push";
 import type { ProcessorContext } from "@/processors.js";
 
@@ -81,15 +82,8 @@ const ensureVapid = (logger: Logger): boolean => {
 };
 
 // ── Lazy Mongo (mirrors handlers/pdf.ts getMongo()) ──────────────────────────
-let mongoClient: MongoClient | null = null;
-
-const getMongo = (): MongoClient => {
-  if (!mongoClient) {
-    const uri = process.env.MONGO_URI ?? "mongodb://localhost:27017/billy";
-    mongoClient = new MongoClient(uri, { serverSelectionTimeoutMS: 2000 });
-  }
-  return mongoClient;
-};
+const mongo = lazyMongo(() => process.env.MONGO_URI ?? "mongodb://localhost:27017/billy");
+const getMongo = (): Promise<MongoClient> => mongo.get();
 
 const fallbackTitle = (eventType: string): string => {
   const words = eventType.replace(/[._-]+/g, " ").trim();
@@ -116,7 +110,7 @@ const deepLink = (doc: NotificationDoc | null, payload: NotificationJob): string
 };
 
 const findNotificationDoc = async (payload: NotificationJob): Promise<NotificationDoc | null> => {
-  const db = getMongo().db();
+  const db = (await getMongo()).db();
   const doc = await db
     .collection<NotificationDoc>(NOTIFICATIONS_COLLECTION)
     .findOne(
@@ -127,7 +121,7 @@ const findNotificationDoc = async (payload: NotificationJob): Promise<Notificati
 };
 
 const loadSubscriptions = async (userId: string): Promise<PushSubscriptionDoc[]> => {
-  const db = getMongo().db();
+  const db = (await getMongo()).db();
   const docs = await db
     .collection<PushSubscriptionDoc>(PUSH_SUBSCRIPTIONS_COLLECTION)
     .find({ userId } as never, { projection: { _id: 0, endpoint: 1, keys: 1 } })
@@ -136,7 +130,7 @@ const loadSubscriptions = async (userId: string): Promise<PushSubscriptionDoc[]>
 };
 
 const pruneSubscription = async (endpoint: string): Promise<void> => {
-  const db = getMongo().db();
+  const db = (await getMongo()).db();
   await db.collection(PUSH_SUBSCRIPTIONS_COLLECTION).deleteOne({ endpoint } as never);
 };
 

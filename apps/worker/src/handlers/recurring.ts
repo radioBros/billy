@@ -1,5 +1,6 @@
 import { randomBytes } from "node:crypto";
-import { MongoClient, type Db, type Collection } from "mongodb";
+import type { Db, Collection } from "mongodb";
+import { lazyMongo } from "@/mongo-client.js";
 import { Queue, type JobsOptions } from "bullmq";
 import { Redis } from "ioredis";
 import { loadConfig } from "@billy/config";
@@ -66,15 +67,9 @@ const pdfQueue = (): Queue => {
  */
 
 // ── Lazy Mongo (mirrors handlers/email.ts) ────────────────────────────────────
-let cachedClient: MongoClient | null = null;
-const getDb = async (): Promise<Db> => {
-  const cfg = loadConfig();
-  if (!cachedClient) {
-    cachedClient = new MongoClient(cfg.MONGO_URI, { serverSelectionTimeoutMS: 2000 });
-    await cachedClient.connect();
-  }
-  return cachedClient.db();
-};
+// Self-healing: a failed first connect is discarded instead of cached (see mongo-client.ts).
+const mongo = lazyMongo(() => loadConfig().MONGO_URI);
+const getDb = async (): Promise<Db> => (await mongo.get()).db();
 
 /** `YYYY-MM-DD` for "now" in an IANA timezone (falls back to UTC on a bad zone). */
 export const todayIn = (timeZone: string | null | undefined, now: Date = new Date()): string => {

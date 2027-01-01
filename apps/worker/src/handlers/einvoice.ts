@@ -1,5 +1,6 @@
 import { createHash, randomBytes } from "node:crypto";
-import { MongoClient, type Db } from "mongodb";
+import type { Db } from "mongodb";
+import { lazyMongo } from "@/mongo-client.js";
 import { Queue } from "bullmq";
 import { Redis } from "ioredis";
 import { loadConfig } from "@billy/config";
@@ -47,15 +48,9 @@ const SUBMISSIONS = "einvoiceSubmissions";
 const SETTINGS = "settings";
 
 // ── Lazy connections (mirror handlers/recurring.ts) ───────────────────────────
-let cachedClient: MongoClient | null = null;
-const getDb = async (): Promise<Db> => {
-  const cfg = loadConfig();
-  if (!cachedClient) {
-    cachedClient = new MongoClient(cfg.MONGO_URI, { serverSelectionTimeoutMS: 2000 });
-    await cachedClient.connect();
-  }
-  return cachedClient.db();
-};
+// Self-healing: a failed first connect is discarded instead of cached (see mongo-client.ts).
+const mongo = lazyMongo(() => loadConfig().MONGO_URI);
+const getDb = async (): Promise<Db> => (await mongo.get()).db();
 let cachedRedis: Redis | null = null;
 let cachedQueue: Queue | null = null;
 const einvoiceQueue = (): Queue => {
