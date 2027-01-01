@@ -55,6 +55,8 @@ export const migrateTenancy = async (db: Db, logger: Logger): Promise<void> => {
   // 2. Stamp accountId on account-scoped docs that lack it.
   let stampedTotal = 0;
   for (const name of ACCOUNT_SCOPED_COLLECTIONS) {
+    // pushSubscriptions are stamped from their owning user below (after users are attached).
+    if (name === "pushSubscriptions") continue;
     const res = await db
       .collection(name)
       .updateMany({ accountId: { $exists: false } }, { $set: { accountId: DEFAULT_ACCOUNT_ID } });
@@ -72,6 +74,24 @@ export const migrateTenancy = async (db: Db, logger: Logger): Promise<void> => {
   );
   if (attached.modifiedCount > 0) {
     logger.info({ users: attached.modifiedCount }, "tenancy-migration: attached users to default account");
+  }
+
+  // 3b. Push subscriptions: stamp the owning user's accountId (sysadmin / unknown user →
+  // default, same as every other collection). Only touches records lacking the field.
+  const pushCol = db.collection("pushSubscriptions");
+  const missing = (await pushCol
+    .find({ accountId: { $exists: false } } as never)
+    .toArray()) as unknown as { userId?: string }[];
+  const byUser = new Map<string, string>();
+  for (const sub of missing) {
+    const uid = sub.userId ?? "";
+    if (byUser.has(uid)) continue;
+    const u = uid ? ((await usersCol.findOne({ id: uid })) as unknown as { accountId?: string | null } | null) : null;
+    byUser.set(uid, u?.accountId || DEFAULT_ACCOUNT_ID);
+  }
+  for (const [uid, accountId] of byUser) {
+    const res = await pushCol.updateMany({ userId: uid, accountId: { $exists: false } } as never, { $set: { accountId } });
+    stampedTotal += res.modifiedCount;
   }
 
   // 4. Guarantee a sysadmin exists (existing installs skip first-run bootstrap).

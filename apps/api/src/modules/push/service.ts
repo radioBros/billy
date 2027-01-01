@@ -15,6 +15,8 @@ export const PUSH_SUBSCRIPTIONS_COLLECTION = "pushSubscriptions";
 export interface PushSubscriptionRecord {
   id: string;
   userId: string;
+  /** Tenant the owning user belongs to (stamped on subscribe; backfilled at boot for older records). */
+  accountId?: string;
   /** The push service endpoint URL (unique per device). */
   endpoint: string;
   keys: { p256dh: string; auth: string };
@@ -37,6 +39,7 @@ export class PushService {
   async ensureIndexes(): Promise<void> {
     await this.col.createIndex({ endpoint: 1 }, { unique: true });
     await this.col.createIndex({ userId: 1 });
+    await this.col.createIndex({ accountId: 1, userId: 1 });
   }
 
   /** Upsert a subscription for the current user (idempotent on endpoint). */
@@ -45,7 +48,7 @@ export class PushService {
     await this.col.updateOne(
       { endpoint: sub.endpoint },
       {
-        $set: { userId: ctx.userId, endpoint: sub.endpoint, keys: sub.keys, userAgent: userAgent ?? null },
+        $set: { userId: ctx.userId, accountId: ctx.accountId, endpoint: sub.endpoint, keys: sub.keys, userAgent: userAgent ?? null },
         $setOnInsert: { id: randomUUID(), createdAt: now },
       },
       { upsert: true },
@@ -54,6 +57,6 @@ export class PushService {
 
   /** Remove a subscription by endpoint (device opted out / token rotated). */
   async unsubscribe(ctx: AuthContext, endpoint: string): Promise<void> {
-    await this.col.deleteOne({ endpoint, userId: ctx.userId });
+    await this.col.deleteOne({ endpoint, userId: ctx.userId, accountId: ctx.accountId });
   }
 }

@@ -19,7 +19,7 @@ import type { ProcessorContext } from "@/processors.js";
  *      the rendered title/body — the most recent `notifications` row matching
  *      (userId, entityId, type=eventType), newest first; falls back to a generic
  *      title derived from eventType when none is found,
- *   3. loads the user's push subscriptions (`pushSubscriptions`, one per device),
+ *   3. loads the user's push subscriptions for the job's account (`pushSubscriptions`, one per device),
  *   4. sends the SW payload to each; PRUNES dead endpoints on 404/410 (Gone) by
  *      deleting the subscription doc, logs + continues on other per-send errors
  *      so one bad device never fails the whole job.
@@ -120,11 +120,11 @@ const findNotificationDoc = async (payload: NotificationJob): Promise<Notificati
   return (doc as NotificationDoc | null) ?? null;
 };
 
-const loadSubscriptions = async (userId: string): Promise<PushSubscriptionDoc[]> => {
+const loadSubscriptions = async (userId: string, accountId: string): Promise<PushSubscriptionDoc[]> => {
   const db = (await getMongo()).db();
   const docs = await db
     .collection<PushSubscriptionDoc>(PUSH_SUBSCRIPTIONS_COLLECTION)
-    .find({ userId } as never, { projection: { _id: 0, endpoint: 1, keys: 1 } })
+    .find({ userId, accountId } as never, { projection: { _id: 0, endpoint: 1, keys: 1 } })
     .toArray();
   return docs as PushSubscriptionDoc[];
 };
@@ -159,7 +159,7 @@ export const pushHandler = async (payload: NotificationJob, ctx: ProcessorContex
   const body = doc?.body?.trim() || "";
   const url = deepLink(doc, payload);
 
-  const subscriptions = await loadSubscriptions(payload.userId);
+  const subscriptions = await loadSubscriptions(payload.userId, payload.accountId);
   if (subscriptions.length === 0) {
     logger.info(
       { queue: "notifications", userId: payload.userId, eventType: payload.eventType },
