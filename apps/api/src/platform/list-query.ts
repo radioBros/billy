@@ -30,6 +30,9 @@ const toInt = (v: string | undefined, fallback: number): number => {
   return Number.isInteger(n) && n > 0 ? n : fallback;
 };
 
+/** Cap on the free-text `q` search (truncated, not rejected) to bound regex cost. */
+const MAX_SEARCH_LENGTH = 100;
+
 export const parseListQuery = (raw: RawParams, whitelist: ListWhitelist): ParsedListQuery => {
   const page = toInt(first(raw.page), 1);
   const limit = Math.min(toInt(first(raw.limit), LIST_LIMIT_DEFAULT), LIST_LIMIT_MAX);
@@ -75,7 +78,7 @@ export const parseListQuery = (raw: RawParams, whitelist: ListWhitelist): Parsed
   }
 
   // q — case-insensitive match across the resource's searchable fields.
-  const q = first(raw.q)?.trim() || undefined;
+  const q = first(raw.q)?.trim().slice(0, MAX_SEARCH_LENGTH) || undefined;
   if (q && whitelist.searchable.length > 0) {
     const rx = { $regex: q.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), $options: "i" };
     filter.$or = whitelist.searchable.map((f) => ({ [f]: rx }));

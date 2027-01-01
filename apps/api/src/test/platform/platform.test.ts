@@ -62,6 +62,11 @@ describe("buildScopedFilter", () => {
 });
 
 describe("parseListQuery (list grammar)", () => {
+  it("truncates an oversized q search string to 100 chars", () => {
+    const p = parseListQuery({ q: "a".repeat(500) }, { ...whitelist, searchable: ["name"] });
+    expect(p.q).toHaveLength(100);
+  });
+
   it("applies defaults", () => {
     const p = parseListQuery({}, whitelist);
     expect(p.page).toBe(1);
