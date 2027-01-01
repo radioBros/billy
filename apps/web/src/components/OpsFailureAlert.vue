@@ -35,11 +35,9 @@ const summary = ref<QueueFailureSummary | null>(null);
 const dismissedTotal = ref<number | null>(null);
 const loading = ref(false);
 
-const canSee = computed(
-  () =>
-    auth.principal?.role === "administrator" ||
-    auth.principal?.capabilities.canManageSettings === true,
-);
+// Host-wide ops data (global job queue + log files) spans every account, so
+// only the sysadmin may see it (the API enforces the same).
+const canSee = computed(() => auth.principal?.isSysadmin === true);
 
 const visible = computed(() => {
   const total = summary.value?.total ?? 0;

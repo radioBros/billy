@@ -39,12 +39,13 @@ describe("OpsFailureAlert", () => {
     vi.useRealTimers();
   });
 
-  it("stays hidden for members without canManageSettings", async () => {
+  it("stays hidden for non-sysadmins (even account administrators)", async () => {
     useAuthStore().principal = {
       userId: "u1",
-      role: "member",
+      role: "administrator",
       accountId: "a",
-      capabilities: { canManageSettings: false } as never,
+      isSysadmin: false,
+      capabilities: { canManageSettings: true } as never,
     };
     const w = mountAlert();
     await flushPromises();
@@ -55,8 +56,9 @@ describe("OpsFailureAlert", () => {
   it("shows a top-of-content alert when failed jobs exist", async () => {
     useAuthStore().principal = {
       userId: "u1",
-      role: "administrator",
+      role: "sysadmin",
       accountId: "a",
+      isSysadmin: true,
       capabilities: { canManageSettings: true } as never,
     };
     vi.mocked(api.get).mockResolvedValue({
@@ -75,8 +77,9 @@ describe("OpsFailureAlert", () => {
   it("hides after dismiss until the failure count changes", async () => {
     useAuthStore().principal = {
       userId: "u1",
-      role: "administrator",
+      role: "sysadmin",
       accountId: "a",
+      isSysadmin: true,
       capabilities: { canManageSettings: true } as never,
     };
     vi.mocked(api.get).mockResolvedValue({

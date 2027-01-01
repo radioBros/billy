@@ -73,6 +73,22 @@ export class UserAdminService {
     this.now = deps.now ?? (() => Date.now());
   }
 
+  /**
+   * Load a user the caller may manage. Non-sysadmins only ever see users of
+   * THEIR OWN account and never a sysadmin; anything else is reported as
+   * not-found (no cross-account existence oracle). Without this, an admin of
+   * any account could reset the password of — and take over — another
+   * account's users or the global sysadmin.
+   */
+  private async loadManaged(ctx: AuthContext, id: string): Promise<User> {
+    const user = await this.users.findById(id);
+    if (!user) throw new AppError("RESOURCE_NOT_FOUND", "User not found");
+    if (!ctx.isSysadmin && (user.role === "sysadmin" || user.accountId !== ctx.accountId)) {
+      throw new AppError("RESOURCE_NOT_FOUND", "User not found");
+    }
+    return user;
+  }
+
   async list(ctx: AuthContext): Promise<SafeUser[]> {
     assertCapability(ctx, "canManageUsers");
     return (await this.users.list(ctx.accountId)).map(toSafeUser);
@@ -117,8 +133,7 @@ export class UserAdminService {
 
   async update(ctx: AuthContext, id: string, input: UpdateUserInput): Promise<SafeUser> {
     assertCapability(ctx, "canManageUsers");
-    const user = await this.users.findById(id);
-    if (!user) throw new AppError("RESOURCE_NOT_FOUND", "User not found");
+    const user = await this.loadManaged(ctx, id);
 
     const nextRole: Role = input.role ?? user.role;
     const nextStatus = input.status ?? user.status;
@@ -168,8 +183,7 @@ export class UserAdminService {
 
   async resetPassword(ctx: AuthContext, id: string, input: ResetPasswordInput): Promise<SafeUser> {
     assertCapability(ctx, "canManageUsers");
-    const user = await this.users.findById(id);
-    if (!user) throw new AppError("RESOURCE_NOT_FOUND", "User not found");
+    const user = await this.loadManaged(ctx, id);
 
     await this.users.update(id, {
       passwordHash: await hashPassword(input.password),
@@ -185,8 +199,7 @@ export class UserAdminService {
 
   async softDelete(ctx: AuthContext, id: string): Promise<void> {
     assertCapability(ctx, "canManageUsers");
-    const user = await this.users.findById(id);
-    if (!user) throw new AppError("RESOURCE_NOT_FOUND", "User not found");
+    const user = await this.loadManaged(ctx, id);
 
     // Last-admin invariant: never delete the final active administrator of the
     // account (per-account), nor the final global sysadmin.

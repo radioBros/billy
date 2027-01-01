@@ -1,7 +1,6 @@
 import Router from "@koa/router";
 import { AppError, errors, type Logger } from "@billy/shared";
 import type { AppState } from "@/app.js";
-import { assertCapability } from "@/platform/service.js";
 import { respondOk } from "@/platform/serializer.js";
 import { requireAuth } from "@/modules/auth/middleware.js";
 import type { QueueRegistry } from "@/platform/queue.js";
@@ -19,10 +18,13 @@ export const createOpsRouter = (deps: {
   const r = new Router<AppState>({ prefix: "/api/v1/ops" });
   r.use(requireAuth);
 
+  // Host-wide data: the log files and the BullMQ failed-job list cover EVERY
+  // account, so only the global sysadmin may read them. (Previously any account
+  // admin with canManageSettings could read other tenants' logs.)
   const requireAdmin = (ctx: { state: AppState }) => {
     const auth = ctx.state.authContext;
     if (!auth) throw errors.unauthenticated();
-    assertCapability(auth, "canManageSettings");
+    if (!auth.isSysadmin) throw errors.forbidden("System administrator only");
     return auth;
   };
 
