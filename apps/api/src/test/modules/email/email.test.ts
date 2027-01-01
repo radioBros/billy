@@ -210,14 +210,14 @@ describe("EmailService.send (EM2 — enqueue, no inline send)", () => {
 });
 
 describe("EmailService.send job retention for credential emails", () => {
-  const send = async (template: "password-reset" | "email-verification" | "invoice-sent" | "generic-notification") => {
+  const send = async (template: "password-reset" | "password-changed" | "email-verification" | "invoice-sent" | "generic-notification") => {
     const { port, calls } = fakeQueue();
     await new EmailService({ queue: port, logger: stubLogger() }).send({ to: "c@example.com", template, accountId: "a" });
     return calls[0]!.opts;
   };
 
   it("password-reset and email-verification are removed on completion and kept 1h on failure", async () => {
-    for (const t of ["password-reset", "email-verification"] as const) {
+    for (const t of ["password-reset", "password-changed", "email-verification"] as const) {
       expect((await send(t))?.jobOptions).toEqual({ removeOnComplete: true, removeOnFail: { age: 3600 } });
     }
   });

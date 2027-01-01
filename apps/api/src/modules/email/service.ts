@@ -86,6 +86,7 @@ export interface SendInput {
  */
 const SENSITIVE_TEMPLATES: ReadonlySet<EmailTemplate> = new Set([
   EMAIL_TEMPLATES.passwordReset,
+  EMAIL_TEMPLATES.passwordChanged,
   EMAIL_TEMPLATES.emailVerification,
 ]);
 

@@ -50,7 +50,7 @@ describe("sendDocument recipient guard", () => {
     const deps = {} as unknown as SendDocumentDeps;
     const ctx = { accountId: "a" } as unknown as AuthContext;
     const compose = { defaultTo: null, templateData: {}, attachmentFilename: "x.pdf" };
-    await expect(sendDocument(deps, ctx, "d1", { to: "bad" }, compose)).rejects.toMatchObject({ code: "VALIDATION_ERROR" });
+    await expect(sendDocument(deps, ctx, "d1", { to: "bad" }, compose)).rejects.toMatchObject({ code: "VALIDATION_FAILED" });
     await expect(sendDocument(deps, ctx, "d1", { to: "a@example.com", cc: addrs(11) }, compose)).rejects.toMatchObject({
       details: { to: "recipients.too_many" },
     });
