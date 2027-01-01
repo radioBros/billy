@@ -16,8 +16,11 @@ const bool = z
   .transform((v) => v === "true" || v === "1");
 
 const isProd = process.env.APP_ENV === "production";
+const DEV_S3_KEY_ID = "GK000000000000000000000001";
+const DEV_S3_SECRET = `${"0".repeat(63)}1`;
+const blankToUndefined = (v: unknown): unknown => (typeof v === "string" && v.trim() === "" ? undefined : v);
 const requiredInProd = <T extends z.ZodTypeAny>(schema: T, devDefault: string) =>
-  isProd ? schema : schema.default(devDefault as never);
+  z.preprocess(blankToUndefined, isProd ? schema : schema.default(devDefault as never));
 
 /**
  * An `.env` file (or `env_file:` in Compose) always supplies STRINGS, so an
@@ -80,12 +83,17 @@ const EnvSchema = z.object({
   REDIS_URL: z.string().default("redis://localhost:6379"),
 
   // MinIO / object storage
+  // S3-compatible object storage (Garage since 1.0.5; the MINIO_* names are kept
+  // because the `minio` SDK is still the S3 client). Garage only accepts requests
+  // signed for its own `s3_region` (deploy/garage/garage.toml).
   MINIO_ENDPOINT: z.string().default("localhost"),
   MINIO_PORT: z.coerce.number().int().positive().default(9000),
   MINIO_USE_SSL: bool.prefault("false"),
+  MINIO_REGION: z.string().min(1).default("garage"),
   MINIO_BUCKET: z.string().default("billy"),
-  MINIO_ACCESS_KEY: requiredInProd(z.string().min(1), "billy-admin"),
-  MINIO_SECRET_KEY: requiredInProd(z.string().min(1), "change-me-in-env"),
+  // Dev default = the dev stack's built-in Garage key (scripts/storage/garage-init.sh).
+  MINIO_ACCESS_KEY: requiredInProd(z.string().min(1), DEV_S3_KEY_ID),
+  MINIO_SECRET_KEY: requiredInProd(z.string().min(1), DEV_S3_SECRET),
 
   // Observability
   METRICS_ENABLED: bool.prefault("true"),
@@ -132,6 +140,40 @@ export type Config = Readonly<z.infer<typeof EnvSchema>> & {
   readonly isDev: boolean;
 };
 
+/** Values shipped in .env.example / compose defaults: never acceptable in production. */
+const PLACEHOLDER = /change-me|^dev-|^billy-admin$|^GK0{23}1$|^0{63}1$/iu;
+
+/**
+ * Production refuses to boot on a placeholder secret or a credential-less
+ * datastore URL, so a forgotten `.env` value can't silently run with a default.
+ */
+export const placeholderSecrets = (value: z.infer<typeof EnvSchema>): string[] => {
+  const out: string[] = [];
+  const secrets = {
+    SESSION_SECRET: value.SESSION_SECRET,
+    JWT_SECRET: value.JWT_SECRET,
+    DATA_ENCRYPTION_KEY: value.DATA_ENCRYPTION_KEY,
+    MINIO_ACCESS_KEY: value.MINIO_ACCESS_KEY,
+    MINIO_SECRET_KEY: value.MINIO_SECRET_KEY,
+  };
+  for (const [key, v] of Object.entries(secrets)) {
+    if (!v || PLACEHOLDER.test(v)) out.push(key);
+  }
+  const redisPassword = safeUrl(value.REDIS_URL)?.password ?? "";
+  if (!redisPassword || PLACEHOLDER.test(decodeURIComponent(redisPassword))) out.push("REDIS_URL");
+  const mongo = safeUrl(value.MONGO_URI);
+  if (!mongo?.username || !mongo.password || PLACEHOLDER.test(decodeURIComponent(mongo.password))) out.push("MONGO_URI");
+  return out;
+};
+
+const safeUrl = (raw: string): URL | null => {
+  try {
+    return new URL(raw);
+  } catch {
+    return null;
+  }
+};
+
 /**
  * Parse and validate `env` (defaults to `process.env`). On failure throws a
  * single error listing every offending key — the app must not boot misconfigured.
@@ -145,6 +187,14 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     throw new Error(`Invalid configuration — the app cannot boot:\n${issues}`);
   }
   const value = parsed.data;
+  if (value.APP_ENV === "production") {
+    const weak = placeholderSecrets(value);
+    if (weak.length > 0) {
+      throw new Error(
+        `Invalid configuration — the app cannot boot:\n${weak.map((k) => `  - ${k}: placeholder or missing credential in production`).join("\n")}`,
+      );
+    }
+  }
   return Object.freeze({
     ...value,
     isProd: value.APP_ENV === "production",

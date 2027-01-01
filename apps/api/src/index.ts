@@ -59,7 +59,9 @@ const minio = createMinio({
   useSSL: config.MINIO_USE_SSL,
   accessKey: config.MINIO_ACCESS_KEY,
   secretKey: config.MINIO_SECRET_KEY,
-  bucket: config.MINIO_BUCKET,
+  region: config.MINIO_REGION,
+  // Health pings the bucket the app actually uses.
+  bucket: FILES_BUCKET,
 });
 
 // Wrap the logging emitter so the realtime layer can subscribe to the same

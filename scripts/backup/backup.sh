@@ -3,17 +3,17 @@
 #
 # Produces an ENCRYPTED archive covering BOTH datastores that hold state:
 #   - MongoDB : `mongodump --archive` (all business data)
-#   - MinIO   : `mc mirror` of the files bucket (attachments + generated PDFs)
+#   - Garage  : `mc mirror` of the files bucket (attachments + generated PDFs)
 # plus a manifest with SHA-256 checksums, then encrypts the tarball with
 # AES-256-GCM via `openssl` using BACKUP_ENCRYPTION_KEY. Old archives beyond
 # BACKUP_RETENTION_DAYS are pruned (keeping at least the newest).
 #
 # Restore with scripts/backup/restore.sh. This is a LOGICAL dump (consistent),
-# not a raw volume copy. Run from a host/container that can reach mongodb + minio.
+# not a raw volume copy. Run from a host/container that can reach mongodb + garage.
 #
 # Env (from ./.env):
 #   MONGO_URI                 mongodb connection string
-#   MINIO_ENDPOINT/PORT/…     object storage (root creds)
+#   MINIO_ENDPOINT/PORT, MINIO_ACCESS_KEY/SECRET_KEY  object storage (Garage app key)
 #   MINIO_BUCKET              defaults to billy-files
 #   BACKUP_DIR                output dir (default ./data/backups)
 #   BACKUP_ENCRYPTION_KEY     REQUIRED — passphrase for AES-256 (openssl enc)
@@ -25,8 +25,8 @@ set -eu
 MINIO_BUCKET="${MINIO_BUCKET:-billy-files}"
 BACKUP_DIR="${BACKUP_DIR:-./data/backups}"
 RETENTION_DAYS="${BACKUP_RETENTION_DAYS:-30}"
-MINIO_ENDPOINT="${MINIO_ENDPOINT:-minio}"
-MINIO_PORT="${MINIO_PORT:-9000}"
+MINIO_ENDPOINT="${MINIO_ENDPOINT:-garage}"
+MINIO_PORT="${MINIO_PORT:-3900}"
 
 STAMP="$(date -u +%Y%m%dT%H%M%SZ)"
 WORK="$(mktemp -d)"
@@ -36,8 +36,9 @@ mkdir -p "$BACKUP_DIR"
 echo "backup[$STAMP]: mongodump…"
 mongodump --uri="$MONGO_URI" --archive="$WORK/mongodb.archive" --gzip
 
-echo "backup[$STAMP]: mirroring MinIO bucket '$MINIO_BUCKET'…"
-mc alias set bkp "http://$MINIO_ENDPOINT:$MINIO_PORT" "${MINIO_ROOT_USER:-billy-admin}" "${MINIO_ROOT_PASSWORD:-change-me-in-env}" >/dev/null 2>&1 || true
+echo "backup[$STAMP]: mirroring object-storage bucket '$MINIO_BUCKET'…"
+# Garage: the app key (S3 v4, path-style). `mc` is only the S3 client here.
+mc alias set bkp "http://$MINIO_ENDPOINT:$MINIO_PORT" "${MINIO_ACCESS_KEY:?set MINIO_ACCESS_KEY}" "${MINIO_SECRET_KEY:?set MINIO_SECRET_KEY}" --api S3v4 --path on >/dev/null 2>&1 || true
 mkdir -p "$WORK/minio"
 mc mirror --quiet "bkp/$MINIO_BUCKET" "$WORK/minio/$MINIO_BUCKET" || echo "  (bucket empty or unreachable — continuing)"
 

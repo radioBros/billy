@@ -1,7 +1,8 @@
 import { createDecipheriv, createHash } from "node:crypto";
 import { AppError, type Logger } from "@billy/shared";
 import type { EmailJob } from "@billy/types";
-import { Client as MinioClient } from "minio";
+import type { Client as MinioClient } from "minio";
+import { objectStorage } from "@/object-storage.js";
 import type { MongoClient } from "mongodb";
 import { lazyMongo } from "@/mongo-client.js";
 import nodemailer, { type Transporter } from "nodemailer";
@@ -191,21 +192,8 @@ interface AttachmentFileObject {
   scanStatus?: string;
 }
 
-/** Lazy, cached MinIO client (mirrors handlers/pdf.ts getMinio()). */
-let minioClient: MinioClient | null = null;
-
-const getMinio = (): MinioClient => {
-  if (!minioClient) {
-    minioClient = new MinioClient({
-      endPoint: process.env.MINIO_ENDPOINT ?? "localhost",
-      port: process.env.MINIO_PORT ? Number(process.env.MINIO_PORT) : 9000,
-      useSSL: (process.env.MINIO_USE_SSL ?? "false") === "true",
-      accessKey: process.env.MINIO_ACCESS_KEY ?? "billy-admin",
-      secretKey: process.env.MINIO_SECRET_KEY ?? "change-me-in-env",
-    });
-  }
-  return minioClient;
-};
+/** The shared S3 client (object-storage.ts). */
+const getMinio = (): MinioClient => objectStorage();
 
 const streamToBuffer = async (stream: NodeJS.ReadableStream): Promise<Buffer> => {
   const chunks: Buffer[] = [];

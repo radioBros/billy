@@ -16,10 +16,10 @@ services:
     ports:
       - "127.0.0.1:3486:6379"
 
-  minio:
+  garage:
     ports:
-      - "127.0.0.1:3484:9000"   # S3 API
-      - "127.0.0.1:3485:9001"   # console (web UI)
+      - "127.0.0.1:3484:3900"   # S3 API
+      - "127.0.0.1:3485:3903"   # admin API (/health)
 
   # API: run from SOURCE via tsx watch (hot-reload) instead of the built bundle.
   # Dev doesn't need the baked-argon2 image — `pnpm install` in the container

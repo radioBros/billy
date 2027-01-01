@@ -4,7 +4,8 @@ import { AppError, countryName, docLabels, taxIdLabel, resolveDocumentLocale, re
 import type { PdfJob } from "@billy/types";
 import { Queue } from "bullmq";
 import { Redis } from "ioredis";
-import { Client as MinioClient } from "minio";
+import type { Client as MinioClient } from "minio";
+import { objectStorage } from "@/object-storage.js";
 import { ObjectId, type MongoClient } from "mongodb";
 import { lazyMongo } from "@/mongo-client.js";
 import { chromium, type Browser } from "playwright";
@@ -614,21 +615,8 @@ const getBrowser = async (): Promise<Browser> => {
   return browserPromise;
 };
 
-/** Lazy MinIO client from @billy/config env (constructed once, reused). */
-let minioClient: MinioClient | null = null;
-
-const getMinio = (): MinioClient => {
-  if (!minioClient) {
-    minioClient = new MinioClient({
-      endPoint: process.env.MINIO_ENDPOINT ?? "localhost",
-      port: process.env.MINIO_PORT ? Number(process.env.MINIO_PORT) : 9000,
-      useSSL: (process.env.MINIO_USE_SSL ?? "false") === "true",
-      accessKey: process.env.MINIO_ACCESS_KEY ?? "billy-admin",
-      secretKey: process.env.MINIO_SECRET_KEY ?? "change-me-in-env",
-    });
-  }
-  return minioClient;
-};
+/** The shared S3 client (object-storage.ts). */
+const getMinio = (): MinioClient => objectStorage();
 
 /** Lazy Mongo client (short server-selection timeout; reused across jobs; self-heals a failed connect). */
 const mongo = lazyMongo(() => process.env.MONGO_URI ?? "mongodb://localhost:27017/billy");
