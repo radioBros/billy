@@ -1178,6 +1178,21 @@
     "previewTitle": "Dokumentvorschau",
     "error": "Konnte nicht abgeschlossen werden: {code}"
   },
+  "shareLink": {
+    "button": "Freigabelink",
+    "title": "Freigabelink",
+    "intro": "Erstellen Sie einen öffentlichen, schreibgeschützten Link für Ihren Kunden. Links laufen automatisch ab (90 Tage) und können jederzeit widerrufen werden. Ein neuer Link ersetzt den vorherigen.",
+    "create": "Link erstellen",
+    "regenerate": "Neuen Link erstellen",
+    "linkLabel": "Link",
+    "expiresOn": "Läuft ab am {date}",
+    "copied": "Link kopiert",
+    "revoke": "Link widerrufen",
+    "revokeTitle": "Diesen Link widerrufen?",
+    "revokeMessage": "Wer diesen Link hat, kann das Dokument nicht mehr öffnen.",
+    "revoked": "Link widerrufen",
+    "error": "Vorgang fehlgeschlagen: {code}"
+  },
   "send": {
     "title": "Dokument senden",
     "titleReminder": "Erinnerung senden",

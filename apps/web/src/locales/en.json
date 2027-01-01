@@ -1178,6 +1178,21 @@
     "previewTitle": "Document preview",
     "error": "Could not complete: {code}"
   },
+  "shareLink": {
+    "button": "Share link",
+    "title": "Share link",
+    "intro": "Create a public, read-only link for your client. Links expire automatically (90 days) and can be revoked at any time. Creating a new link replaces the previous one.",
+    "create": "Create link",
+    "regenerate": "Create new link",
+    "linkLabel": "Link",
+    "expiresOn": "Expires on {date}",
+    "copied": "Link copied",
+    "revoke": "Revoke link",
+    "revokeTitle": "Revoke this link?",
+    "revokeMessage": "Anyone who has this link will no longer be able to open the document.",
+    "revoked": "Link revoked",
+    "error": "Could not complete: {code}"
+  },
   "send": {
     "title": "Send document",
     "titleReminder": "Send reminder",

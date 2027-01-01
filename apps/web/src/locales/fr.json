@@ -1178,6 +1178,21 @@
     "previewTitle": "Aperçu du document",
     "error": "Impossible de terminer: {code}"
   },
+  "shareLink": {
+    "button": "Lien de partage",
+    "title": "Lien de partage",
+    "intro": "Créez un lien public en lecture seule pour votre client. Les liens expirent automatiquement (90 jours) et peuvent être révoqués à tout moment. Créer un nouveau lien remplace le précédent.",
+    "create": "Créer le lien",
+    "regenerate": "Créer un nouveau lien",
+    "linkLabel": "Lien",
+    "expiresOn": "Expire le {date}",
+    "copied": "Lien copié",
+    "revoke": "Révoquer le lien",
+    "revokeTitle": "Révoquer ce lien ?",
+    "revokeMessage": "Toute personne disposant de ce lien ne pourra plus ouvrir le document.",
+    "revoked": "Lien révoqué",
+    "error": "Échec de l'opération : {code}"
+  },
   "send": {
     "title": "Envoyer le document",
     "titleReminder": "Envoyer un rappel",

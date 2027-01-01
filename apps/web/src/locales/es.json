@@ -1178,6 +1178,21 @@
     "previewTitle": "Vista previa del documento",
     "error": "No se pudo completar: {code}"
   },
+  "shareLink": {
+    "button": "Enlace para compartir",
+    "title": "Enlace para compartir",
+    "intro": "Crea un enlace público de solo lectura para tu cliente. Los enlaces caducan automáticamente (90 días) y se pueden revocar en cualquier momento. Crear un enlace nuevo sustituye al anterior.",
+    "create": "Crear enlace",
+    "regenerate": "Crear enlace nuevo",
+    "linkLabel": "Enlace",
+    "expiresOn": "Caduca el {date}",
+    "copied": "Enlace copiado",
+    "revoke": "Revocar enlace",
+    "revokeTitle": "¿Revocar este enlace?",
+    "revokeMessage": "Quien tenga este enlace ya no podrá abrir el documento.",
+    "revoked": "Enlace revocado",
+    "error": "No se pudo completar: {code}"
+  },
   "send": {
     "title": "Enviar documento",
     "titleReminder": "Enviar recordatorio",

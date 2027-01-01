@@ -1178,6 +1178,21 @@
     "previewTitle": "Pré-visualização do documento",
     "error": "Não foi possível concluir: {code}"
   },
+  "shareLink": {
+    "button": "Link de partilha",
+    "title": "Link de partilha",
+    "intro": "Crie um link público só de leitura para o seu cliente. Os links expiram automaticamente (90 dias) e podem ser revogados a qualquer momento. Criar um novo link substitui o anterior.",
+    "create": "Criar link",
+    "regenerate": "Criar novo link",
+    "linkLabel": "Link",
+    "expiresOn": "Expira em {date}",
+    "copied": "Link copiado",
+    "revoke": "Revogar link",
+    "revokeTitle": "Revogar este link?",
+    "revokeMessage": "Quem tiver este link deixará de poder abrir o documento.",
+    "revoked": "Link revogado",
+    "error": "Não foi possível concluir: {code}"
+  },
   "send": {
     "title": "Enviar documento",
     "titleReminder": "Enviar lembrete",

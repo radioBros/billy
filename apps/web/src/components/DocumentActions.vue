@@ -27,6 +27,7 @@ import { useDocumentActions, type DocumentType } from "@/composables/useDocument
 import { actionIconColor } from "@/constants/iconColors";
 import { useIsMobile } from "@/composables/useIsMobile";
 import { useClonePrefill } from "@/composables/useClonePrefill";
+import ShareLinkMenu from "@/components/ShareLinkMenu.vue";
 
 const props = withDefaults(
   defineProps<{
@@ -189,6 +190,7 @@ const onIframeLoad = (): void => {
       </template>
       {{ t("rowActions.clone") }}
     </v-btn>
+    <ShareLinkMenu v-if="documentType === 'invoice' || documentType === 'quote'" :document-type="documentType" :document-id="documentId" :disabled="disabled" />
     </template>
 
     <v-snackbar :model-value="errorMessage !== null" color="error" :timeout="4000" @update:model-value="errorMessage = null">

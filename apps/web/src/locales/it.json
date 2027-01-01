@@ -1178,6 +1178,21 @@
     "previewTitle": "Anteprima documento",
     "error": "Impossibile completare: {code}"
   },
+  "shareLink": {
+    "button": "Link di condivisione",
+    "title": "Link di condivisione",
+    "intro": "Crea un link pubblico in sola lettura per il tuo cliente. I link scadono automaticamente (90 giorni) e possono essere revocati in qualsiasi momento. Creare un nuovo link sostituisce il precedente.",
+    "create": "Crea link",
+    "regenerate": "Crea nuovo link",
+    "linkLabel": "Link",
+    "expiresOn": "Scade il {date}",
+    "copied": "Link copiato",
+    "revoke": "Revoca link",
+    "revokeTitle": "Revocare questo link?",
+    "revokeMessage": "Chiunque abbia questo link non potrà più aprire il documento.",
+    "revoked": "Link revocato",
+    "error": "Operazione non riuscita: {code}"
+  },
   "send": {
     "title": "Invia documento",
     "titleReminder": "Invia promemoria",
