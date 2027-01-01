@@ -9,10 +9,10 @@ import type { Collection, Db } from "mongodb";
  * by `tokenHash`, then a constant-time compare, and treats any miss identically
  * (the caller maps to a uniform 404 → no enumeration/timing oracle).
  *
- * Scope: storage + generation + resolution only. The nullable
- * `expiresAt`/`revokedAt`/`lastAccessedAt` columns are in the schema for
- * future revoke/expire work but NO revoke/expire/viewed logic is built
- * here — resolution ignores them for now.
+ * Expiry: a freshly minted token expires after SHARE_LINK_TTL_DAYS (default 90,
+ * overridable via the env var of the same name or the constructor). Legacy rows
+ * with NO `expiresAt` (already emailed to clients) never expire. Revoking
+ * deletes the row, so a revoked link is indistinguishable from an unknown one.
  *
  * One active token per document: re-sharing ROTATES (supersedes the prior row),
  * so the old link stops resolving. This is why a hashed store cannot "return the
@@ -20,6 +20,14 @@ import type { Collection, Db } from "mongodb";
  */
 
 export const SHARE_TOKENS_COLLECTION = "shareTokens";
+
+/** Default lifetime of a newly minted share link, in days. */
+export const DEFAULT_SHARE_LINK_TTL_DAYS = 90;
+
+const ttlDaysFromEnv = (): number => {
+  const n = Number(process.env.SHARE_LINK_TTL_DAYS);
+  return Number.isFinite(n) && n > 0 ? n : DEFAULT_SHARE_LINK_TTL_DAYS;
+};
 
 export type ShareDocumentType = "quote" | "invoice";
 
@@ -30,7 +38,7 @@ export interface ShareToken {
   documentId: string;
   createdBy: string;
   createdAt: string; // UTC ISO
- /** Future: revocation/expiry. Present in the schema, unused by resolve today. */
+ /** Expiry/revocation. A missing/null `expiresAt` (legacy link) never expires. */
   expiresAt?: string | null;
   revokedAt?: string | null;
   lastAccessedAt?: string | null;
@@ -49,8 +57,10 @@ const timingSafeHexEqual = (a: string, b: string): boolean => {
 
 export class ShareTokenStore {
   private readonly col: Collection<ShareToken>;
-  constructor(db: Db) {
+  private readonly ttlDays: number;
+  constructor(db: Db, opts: { ttlDays?: number } = {}) {
     this.col = db.collection<ShareToken>(SHARE_TOKENS_COLLECTION);
+    this.ttlDays = opts.ttlDays ?? ttlDaysFromEnv();
   }
 
  /** Idempotently ensure the indexes (unique tokenHash; lookup by document). */
@@ -65,9 +75,20 @@ export class ShareTokenStore {
  * the URL); only the hash is stored. 256-bit entropy.
  */
   async mint(documentType: ShareDocumentType, documentId: string, createdBy: string): Promise<string> {
+    return (await this.mintWithExpiry(documentType, documentId, createdBy)).token;
+  }
+
+  /** Like {@link mint}, but also returns the link's expiry (UTC ISO). */
+  async mintWithExpiry(
+    documentType: ShareDocumentType,
+    documentId: string,
+    createdBy: string,
+  ): Promise<{ token: string; expiresAt: string }> {
     const raw = randomBytes(32).toString("base64url"); // 256-bit
     const tokenHash = hashToken(raw);
-    const now = new Date().toISOString();
+    const nowDate = new Date();
+    const now = nowDate.toISOString();
+    const expiresAt = new Date(nowDate.getTime() + this.ttlDays * 86_400_000).toISOString();
  // Supersede any existing token(s) for this document (rotation).
     await this.col.deleteMany({ documentType, documentId } as never);
     await this.col.insertOne({
@@ -76,11 +97,11 @@ export class ShareTokenStore {
       documentId,
       createdBy,
       createdAt: now,
-      expiresAt: null,
+      expiresAt,
       revokedAt: null,
       lastAccessedAt: null,
     });
-    return raw;
+    return { token: raw, expiresAt };
   }
 
  /** Revoke all tokens for a document (delete the rows → links stop resolving). */
@@ -91,8 +112,7 @@ export class ShareTokenStore {
  /**
  * Resolve a RAW token → its document ref, or null (miss/revoked/expired all →
  * null; the caller returns a uniform 404). Indexed hash lookup + constant-time
- * compare. Revoke/expire columns are honored defensively even though no
- * write path sets them yet.
+ * compare. Rows without `expiresAt` (legacy) stay valid.
  */
   async resolve(raw: string): Promise<{ documentType: ShareDocumentType; documentId: string } | null> {
     if (!raw) return null;

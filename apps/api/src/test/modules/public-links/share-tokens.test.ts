@@ -99,3 +99,47 @@ describe("ShareTokenStore — mint / resolve / rotate", () => {
     expect(await store.resolve(raw)).toBeNull();
   });
 });
+
+describe("ShareTokenStore — expiry", () => {
+  it("mint sets expiresAt to ttlDays from now (default 90 days)", async () => {
+    const { db, rows } = fakeShareTokenDb();
+    const store = new ShareTokenStore(db);
+    await store.mint("invoice", "i-1", "admin");
+    const days = (new Date(rows[0]!.expiresAt!).getTime() - Date.now()) / 86_400_000;
+    expect(days).toBeGreaterThan(89.9);
+    expect(days).toBeLessThan(90.1);
+  });
+
+  it("honours a custom ttl", async () => {
+    const { db, rows } = fakeShareTokenDb();
+    await new ShareTokenStore(db, { ttlDays: 7 }).mint("invoice", "i-1", "admin");
+    const days = (new Date(rows[0]!.expiresAt!).getTime() - Date.now()) / 86_400_000;
+    expect(Math.round(days)).toBe(7);
+  });
+
+  it("an expired token resolves to null", async () => {
+    const { db, rows } = fakeShareTokenDb();
+    const store = new ShareTokenStore(db);
+    const raw = await store.mint("quote", "q-1", "admin");
+    rows[0]!.expiresAt = new Date(Date.now() - 1000).toISOString();
+    expect(await store.resolve(raw)).toBeNull();
+  });
+
+  it("a legacy token with no expiresAt keeps working", async () => {
+    const { db, rows } = fakeShareTokenDb();
+    const store = new ShareTokenStore(db);
+    const raw = await store.mint("quote", "q-1", "admin");
+    delete rows[0]!.expiresAt;
+    expect(await store.resolve(raw)).toEqual({ documentType: "quote", documentId: "q-1" });
+  });
+
+  it("a revoked token resolves to null, and re-sharing creates a fresh one", async () => {
+    const { db } = fakeShareTokenDb();
+    const store = new ShareTokenStore(db);
+    const raw = await store.mint("quote", "q-1", "admin");
+    await store.revokeForDocument("quote", "q-1");
+    expect(await store.resolve(raw)).toBeNull();
+    const fresh = await store.mint("quote", "q-1", "admin");
+    expect(await store.resolve(fresh)).not.toBeNull();
+  });
+});

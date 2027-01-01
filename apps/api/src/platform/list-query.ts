@@ -33,7 +33,18 @@ const toInt = (v: string | undefined, fallback: number): number => {
 /** Cap on the free-text `q` search (truncated, not rejected) to bound regex cost. */
 const MAX_SEARCH_LENGTH = 100;
 
-export const parseListQuery = (raw: RawParams, whitelist: ListWhitelist): ParsedListQuery => {
+
+/**
+ * Money columns (`…Minor`). A caller without `canViewFinancialTotals` must not be
+ * able to infer totals from the ordering, so these sort keys are ignored for them.
+ */
+export const isMoneySortKey = (key: string): boolean => key.endsWith("Minor");
+
+export const parseListQuery = (
+  raw: RawParams,
+  whitelist: ListWhitelist,
+  opts: { canSeeFinancials?: boolean } = {},
+): ParsedListQuery => {
   const page = toInt(first(raw.page), 1);
   const limit = Math.min(toInt(first(raw.limit), LIST_LIMIT_DEFAULT), LIST_LIMIT_MAX);
 
@@ -47,6 +58,8 @@ export const parseListQuery = (raw: RawParams, whitelist: ListWhitelist): Parsed
       if (!whitelist.sortable.includes(key)) {
         throw errors.validation(`Unsortable field: ${key}`, { sort: "field_not_sortable" });
       }
+      // No financial permission → drop money sort keys (falls back to default order).
+      if (opts.canSeeFinancials === false && isMoneySortKey(key)) continue;
       sortSpec.push({ key, order });
     }
   }
