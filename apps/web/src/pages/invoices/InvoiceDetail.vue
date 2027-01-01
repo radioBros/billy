@@ -518,7 +518,7 @@ onMounted(() => {
               {{ t("invoices.send") }}
             </v-btn>
           </div>
-          <DocumentActions document-type="invoice" :document-id="invoice.id" />
+          <DocumentActions document-type="invoice" :document-id="invoice.id" :clone-source="invoice" />
           <EInvoiceActionButton
             v-if="einvoicing.enabled && canSend"
             :info="einvoiceInfo"
@@ -557,7 +557,7 @@ onMounted(() => {
 
         <template #actions>
           <div class="d-flex align-center" style="gap: 8px; flex-wrap: wrap; width: 100%">
-            <DocumentActions document-type="invoice" :document-id="invoice.id" />
+            <DocumentActions document-type="invoice" :document-id="invoice.id" :clone-source="invoice" />
             <v-spacer />
             <v-btn v-if="canSend" color="primary" prepend-icon="mdi-email-outline" :loading="acting" @click="openSend('invoice')">
               {{ t("invoices.send") }}

@@ -12,7 +12,11 @@
  *
  * The heavy lifting lives in useDocumentActions so RowActionMenu can reuse it.
  *
- * Phone (< 600px): the three actions become a full-width row of equal tonal
+ * Clone: when `cloneSource` is given (the loaded document), a Clone action
+ * seeds a fresh DRAFT of the same type from it (same as the list-row Clone) —
+ * so a detail page can be "used as a template" without going back to the table.
+ *
+ * Phone (< 600px): the actions become a full-width row of equal tonal
  * tiles (icon over label), and the preview opens fullscreen with the A4 sheet
  * rendered at its real width and scaled down to fit the screen (the document
  * never reflows into a cramped 360px column).
@@ -22,20 +26,28 @@ import { useI18n } from "vue-i18n";
 import { useDocumentActions, type DocumentType } from "@/composables/useDocumentActions";
 import { actionIconColor } from "@/constants/iconColors";
 import { useIsMobile } from "@/composables/useIsMobile";
+import { useClonePrefill } from "@/composables/useClonePrefill";
 
 const props = withDefaults(
   defineProps<{
     documentType: DocumentType;
     documentId: string;
     disabled?: boolean;
+    /** The loaded document; when set, a Clone action is shown (seeds a new draft from it). */
+    cloneSource?: object | null;
   }>(),
-  { disabled: false },
+  { disabled: false, cloneSource: null },
 );
 
 const { t } = useI18n();
 const isMobile = useIsMobile();
 
 const typeRef = toRef(props, "documentType");
+const { cloneRow } = useClonePrefill();
+const canClone = computed<boolean>(() => props.cloneSource != null);
+const onClone = (): void => {
+  if (props.cloneSource) cloneRow(props.documentType, props.cloneSource as Record<string, unknown>);
+};
 const idRef = toRef(props, "documentId");
 
 const {
@@ -112,7 +124,10 @@ const onIframeLoad = (): void => {
 </script>
 
 <template>
-  <div :class="isMobile ? 'doc-actions--mobile' : 'd-inline-flex align-center'" :style="isMobile ? undefined : 'gap: 8px'">
+  <div
+    :class="isMobile ? ['doc-actions--mobile', { 'doc-actions--four': canClone }] : 'd-inline-flex align-center'"
+    :style="isMobile ? undefined : 'gap: 8px'"
+  >
     <!-- Phone: three equal tiles (icon over label) spanning the row. -->
     <template v-if="isMobile">
       <v-btn
@@ -120,6 +135,7 @@ const onIframeLoad = (): void => {
           { key: 'preview', icon: 'mdi-eye-outline', color: 'info', label: t('documentActions.preview'), run: openPreview, loading: false },
           { key: 'print', icon: 'mdi-printer-outline', color: 'info', label: t('documentActions.print'), run: onPrint, loading: false },
           { key: 'download', icon: 'mdi-download-outline', color: 'success', label: t('documentActions.download'), run: download, loading: downloading },
+          ...(canClone ? [{ key: 'clone', icon: 'mdi-content-copy', color: 'purple', label: t('rowActions.clone'), run: onClone, loading: false }] : []),
         ]"
         :key="a.key"
         :color="a.color"
@@ -166,6 +182,12 @@ const onIframeLoad = (): void => {
         <v-icon icon="mdi-download-outline" :color="actionIconColor('download')" />
       </template>
       {{ t("documentActions.download") }}
+    </v-btn>
+    <v-btn v-if="canClone" color="purple" :disabled="disabled" data-test="doc-action-clone" @click="onClone">
+      <template #prepend>
+        <v-icon icon="mdi-content-copy" :color="actionIconColor('clone')" />
+      </template>
+      {{ t("rowActions.clone") }}
     </v-btn>
     </template>
 
@@ -268,6 +290,9 @@ const onIframeLoad = (): void => {
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 8px;
   width: 100%;
+}
+.doc-actions--four {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
 }
 .doc-actions__tile {
   height: 60px !important;

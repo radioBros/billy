@@ -126,7 +126,7 @@ onMounted(() => {
               {{ t("contracts.send") }}
             </v-btn>
           </div>
-          <DocumentActions document-type="contract" :document-id="contract.id" />
+          <DocumentActions document-type="contract" :document-id="contract.id" :clone-source="contract" />
         </div>
 
         <section v-if="contract.terms" class="dm-card">
@@ -158,7 +158,7 @@ onMounted(() => {
 
         <template #actions>
           <div class="d-flex align-center" style="gap: 8px; flex-wrap: wrap; width: 100%">
-            <DocumentActions document-type="contract" :document-id="contract.id" />
+            <DocumentActions document-type="contract" :document-id="contract.id" :clone-source="contract" />
             <v-spacer />
             <v-btn
               color="primary"

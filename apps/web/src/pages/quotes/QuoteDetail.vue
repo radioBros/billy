@@ -235,7 +235,7 @@ onMounted(() => {
               {{ t("quotes.convert") }}
             </v-btn>
           </div>
-          <DocumentActions document-type="quote" :document-id="quote.id" />
+          <DocumentActions document-type="quote" :document-id="quote.id" :clone-source="quote" />
         </div>
 
         <section class="dm-card">
@@ -290,7 +290,7 @@ onMounted(() => {
 
         <template #actions>
           <div class="d-flex align-center" style="gap: 8px; flex-wrap: wrap; width: 100%">
-            <DocumentActions document-type="quote" :document-id="quote.id" />
+            <DocumentActions document-type="quote" :document-id="quote.id" :clone-source="quote" />
             <v-spacer />
             <v-btn
               v-if="isDraft"

@@ -222,7 +222,7 @@ onMounted(() => {
               {{ t("common.edit") }}
             </v-btn>
           </div>
-          <DocumentActions document-type="credit-note" :document-id="creditNote.id" />
+          <DocumentActions document-type="credit-note" :document-id="creditNote.id" :clone-source="creditNote" />
           <EInvoiceActionButton
             v-if="einvoicing.enabled && !isDraft"
             :info="einvoiceInfo"
@@ -258,7 +258,7 @@ onMounted(() => {
 
         <template #actions>
           <div class="d-flex align-center" style="gap: 8px; flex-wrap: wrap; width: 100%">
-            <DocumentActions document-type="credit-note" :document-id="creditNote.id" />
+            <DocumentActions document-type="credit-note" :document-id="creditNote.id" :clone-source="creditNote" />
             <v-spacer />
             <v-btn
               v-if="isDraft"

@@ -230,7 +230,7 @@ onMounted(() => {
               {{ t("proformas.convert") }}
             </v-btn>
           </div>
-          <DocumentActions document-type="proforma" :document-id="proforma.id" />
+          <DocumentActions document-type="proforma" :document-id="proforma.id" :clone-source="proforma" />
         </div>
       </template>
 
@@ -262,7 +262,7 @@ onMounted(() => {
 
         <template #actions>
           <div class="d-flex align-center" style="gap: 8px; flex-wrap: wrap; width: 100%">
-            <DocumentActions document-type="proforma" :document-id="proforma.id" />
+            <DocumentActions document-type="proforma" :document-id="proforma.id" :clone-source="proforma" />
             <v-spacer />
             <v-btn
               v-if="isDraft"
