@@ -137,6 +137,53 @@ docker compose restart api worker            # api/worker pick up the new bundle
 Artifacts are versioned in git. `git checkout <ref> -- apps` → `pnpm build` →
 `docker compose restart` — no image rollback.
 
+### Database backups (daily, incremental)
+
+`scripts/backup/db-backup.sh` streams a `mongodump` of the database into a
+[restic](https://restic.net) repository (default `./data/db-backups`, git-ignored).
+Each daily snapshot is a complete, restorable dump, but restic stores only the chunks
+that changed, encrypted with the password in `RESTIC_PASSWORD_FILE`. The script then
+applies the retention (14 daily, 8 weekly, 12 monthly) and checks the repository.
+Stored files (Garage) are not included; `scripts/backup/backup.sh` makes a full backup.
+
+Keep a copy of the restic password somewhere other than the server: without it the
+snapshots cannot be read. The repository lives on the same disk as the database, so
+also copy it off the host from time to time (or point `RESTIC_REPOSITORY` at remote
+storage) to survive a disk loss.
+
+Run it daily with a systemd timer (replace `/path/to/billy`):
+
+```ini
+# /etc/systemd/system/billy-db-backup.service
+[Unit]
+Description=Billy daily MongoDB backup (restic)
+Requires=docker.service
+After=docker.service
+
+[Service]
+Type=oneshot
+WorkingDirectory=/path/to/billy
+Environment=RESTIC_PASSWORD_FILE=/etc/billy/restic.pass
+ExecStart=/path/to/billy/scripts/backup/db-backup.sh
+Nice=10
+
+# /etc/systemd/system/billy-db-backup.timer
+[Unit]
+Description=Daily Billy MongoDB backup
+
+[Timer]
+OnCalendar=*-*-* 03:30:00
+RandomizedDelaySec=15m
+Persistent=true
+
+[Install]
+WantedBy=timers.target
+```
+
+`systemctl enable --now billy-db-backup.timer`; logs: `journalctl -u billy-db-backup`.
+To restore, see the comment at the top of the script (it replaces the database, so
+take a fresh backup first).
+
 ---
 
 ## Configuration — the single `.env`
@@ -266,7 +313,7 @@ _(These are demo credentials in a demo DB. `pnpm seed` refuses to run when
 
 | Service | Internal (container) | Host-published | When |
 | :--- | :--- | :--- | :--- |
-| **proxy** (Traefik) | 80 (+443 prod) | **3480** (`PROXY_HTTP_PORT`) → 80; prod also **3481** (`PROXY_HTTPS_PORT`) → 443 | always |
+| **proxy** (Traefik, non-root uid 65532) | 8000 (+8443 prod) | **3480** (`PROXY_HTTP_PORT`) → 8000; prod also **3481** (`PROXY_HTTPS_PORT`) → 8443 | always |
 | **web** (nginx) | 8080 | — (via proxy only) | always (skip when using `pnpm dev`) |
 | **web via `pnpm dev`** (Vite) | 3489 | **3489** | dev workflow |
 | **api** (Koa) | 3000 | **3483** (dev overlay only) | always |
