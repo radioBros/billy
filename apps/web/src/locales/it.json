@@ -1372,6 +1372,7 @@
   },
   "validations": {
     "requiredField": "Campo obbligatorio",
+    "tooManyRecipients": "Troppi destinatari (massimo 10 tra A, Cc e Ccn)",
     "invalidValue": "Valore non valido",
     "onlyNumbersAllowed": "Sono ammessi solo numeri",
     "insertValidEmail": "Inserisci un indirizzo email valido",

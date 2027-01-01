@@ -1372,6 +1372,7 @@
   },
   "validations": {
     "requiredField": "Dieses Feld ist erforderlich",
+    "tooManyRecipients": "Zu viele Empfänger (maximal 10 in An, Cc und Bcc)",
     "invalidValue": "Ungultiger Wert",
     "onlyNumbersAllowed": "Nur Zahlen sind erlaubt",
     "insertValidEmail": "Gultige E-Mail-Adresse eingeben",

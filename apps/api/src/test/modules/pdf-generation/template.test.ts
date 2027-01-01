@@ -185,6 +185,14 @@ describe("renderInvoiceHtml", () => {
     expect(custom).toContain("INV-2026-0007"); // number/date heading still rendered
     expect(custom).toContain("of <strong>2026-07-01</strong>");
   });
+
+  it("sanitizes stored header/footer fragments at render time (no DB rewrite needed)", () => {
+    
+    const dirty = '<div onclick="x()" style="color:red">Hdr</div><script>alert(1)</script><img src="javascript:x">';
+    const html = renderInvoiceHtml(invoice, { ...branding, documentHeaderHtml: dirty, documentFooterHtml: dirty });
+    expect(html).toContain('<div style="color:red">Hdr</div>');
+    expect(html).not.toMatch(/alert\(1\)|onclick|javascript:/u);
+  });
 });
 
 describe("renderQuoteHtml", () => {

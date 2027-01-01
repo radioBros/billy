@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { sanitizeDocumentHtml } from "@billy/shared/sanitize-html";
 import { AppError, countryName, docLabels, taxIdLabel, resolveDocumentLocale, resolveLocalized, resolvePlaceholders, type DocLabels, type LocalizedText, type Logger, type TemplateContext } from "@billy/shared";
 import type { PdfJob } from "@billy/types";
 import { Queue } from "bullmq";
@@ -397,7 +398,7 @@ const renderTotals = (rows: TotalsRow[], currency: string): string => {
 const renderHeader = (branding: BrandingView, labels: DocLabels, docTitle: string, docNumber: string, issueDate: string): string => {
   const logoInner =
     branding.documentHeaderHtml && branding.documentHeaderHtml.trim().length > 0
-      ? branding.documentHeaderHtml // trusted admin-configured fragment
+      ? sanitizeDocumentHtml(branding.documentHeaderHtml) // admin fragment, re-sanitized at render
       : renderCompanyLogo(branding);
   const logoCol = `<div class="logo-col">${logoInner}</div>`;
   const onRight = branding.logoPosition === "right";
@@ -416,7 +417,7 @@ const renderSenderBlock = (branding: BrandingView, labels: DocLabels): string =>
 
 const renderFooter = (branding: BrandingView): string => {
   if (branding.documentFooterHtml && branding.documentFooterHtml.trim().length > 0) {
-    return `<div class="doc-footer">${branding.documentFooterHtml}</div>`;
+    return `<div class="doc-footer">${sanitizeDocumentHtml(branding.documentFooterHtml)}</div>`;
   }
   // No app-name signature on documents — only an admin-configured footer renders.
   return "";
@@ -530,7 +531,7 @@ const renderContractHeader = (branding: BrandingView, labels: DocLabels, contrac
   const headerHtml = branding.contractHeaderHtml ?? branding.documentHeaderHtml;
   const logoInner =
     headerHtml && headerHtml.trim().length > 0
-      ? headerHtml // trusted admin-configured fragment
+      ? sanitizeDocumentHtml(headerHtml) // admin fragment, re-sanitized at render
       : renderCompanyLogo(branding);
   const logoCol = `<div class="logo-col">${logoInner}</div>`;
   const onRight = branding.logoPosition === "right";
@@ -541,7 +542,7 @@ const renderContractHeader = (branding: BrandingView, labels: DocLabels, contrac
 
 const renderContractFooter = (branding: BrandingView): string => {
   if (branding.contractFooterHtml && branding.contractFooterHtml.trim().length > 0) {
-    return `<div class="doc-footer">${branding.contractFooterHtml}</div>`;
+    return `<div class="doc-footer">${sanitizeDocumentHtml(branding.contractFooterHtml)}</div>`;
   }
   return renderFooter(branding);
 };

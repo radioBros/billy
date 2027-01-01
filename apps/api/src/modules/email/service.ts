@@ -79,6 +79,16 @@ export interface SendInput {
   idempotencyParts?: readonly string[];
 }
 
+/**
+ * Templates whose body carries a live credential (reset/verify link or code): the
+ * job is removed on completion and kept only briefly on failure, so the secret
+ * does not linger in Redis for the default 24h/7d.
+ */
+const SENSITIVE_TEMPLATES: ReadonlySet<EmailTemplate> = new Set([
+  EMAIL_TEMPLATES.passwordReset,
+  EMAIL_TEMPLATES.emailVerification,
+]);
+
 const esc = (value: unknown): string => {
   return String(value ?? "")
     .replace(/&/g, "&amp;")
@@ -248,6 +258,9 @@ export class EmailService {
     };
     const jobId = await this.#queue.enqueue("email", payload, {
       ...(input.idempotencyParts ? { idempotencyParts: input.idempotencyParts } : {}),
+      ...(SENSITIVE_TEMPLATES.has(input.template)
+        ? { jobOptions: { removeOnComplete: true, removeOnFail: { age: 3600 } } }
+        : {}),
     });
     // No PII/secret in logs — only the routing metadata.
     this.#logger.info(

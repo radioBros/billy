@@ -1372,6 +1372,7 @@
   },
   "validations": {
     "requiredField": "Este campo e obrigatorio",
+    "tooManyRecipients": "Demasiados destinatários (máximo de 10 entre Para, Cc e Cco)",
     "invalidValue": "Valor invalido",
     "onlyNumbersAllowed": "Apenas numeros sao permitidos",
     "insertValidEmail": "Insira um endereco de e-mail valido",

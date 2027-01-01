@@ -47,8 +47,8 @@ describe("locale catalog parity", () => {
     expect(Object.keys(catalogs).sort()).toEqual([...SUPPORTED_LOCALES].sort());
   });
 
-  it("en.json defines 1764 leaf keys", () => {
-    expect(baseKeys.length).toBe(1764);
+  it("en.json defines 1765 leaf keys", () => {
+    expect(baseKeys.length).toBe(1765);
   });
 
   for (const loc of Object.keys(catalogs)) {

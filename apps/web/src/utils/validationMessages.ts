@@ -23,6 +23,8 @@ const CODE_KEYS: Record<string, string> = {
   "password.containsEmail": "validations.passwordContainsEmail",
   "password.repetitive": "validations.passwordRepetitive",
   "password.sameAsCurrent": "validations.passwordSameAsCurrent",
+  "email.invalid": "validations.insertValidEmail",
+  "recipients.too_many": "validations.tooManyRecipients",
 };
 
 const t = (key: string, params?: Record<string, unknown>): string =>
