@@ -315,6 +315,7 @@ export class AuthService {
     if (s && !s.revokedAt) {
       await this.sessions.revoke(s.id, "logout");
       this.emit("auth.logout", s.userId, s.id);
+      void this.emitter.emit({ name: "auth.session_revoked", actorId: s.userId, entityType: "session", entityId: s.id, payload: { userId: s.userId } });
     }
   }
 
@@ -456,6 +457,7 @@ export class AuthService {
       lockedUntil: null,
     });
     await this.sessions.revokeAllForUser(user.id, "password_change", opts.currentSessionId);
+    this.emitSessionsRevoked(user.id, opts.currentSessionId);
     await this.resets?.invalidateAllForUser(user.id, iso);
     this.emit("auth.password_changed", user.id, user.id);
     this.notifyPasswordChanged(user, opts.locale ?? "en");
@@ -610,6 +612,7 @@ export class AuthService {
       lockedUntil: null,
     });
     await this.sessions.revokeAllForUser(user.id, "password_reset");
+    this.emitSessionsRevoked(user.id);
     await this.resets!.invalidateAllForUser(user.id, iso);
     await this.limiter?.reset(`${LIMITS.loginAccount.name}:${user.email}`);
     this.emit("auth.password_reset", user.id, user.id);
@@ -718,8 +721,20 @@ export class AuthService {
   }
 
   /** Revoke all of a user's sessions (password change etc.). */
-  async revokeAll(userId: string, reason: RevokedReason): Promise<void> {
-    await this.sessions.revokeAllForUser(userId, reason);
+  async revokeAll(userId: string, reason: RevokedReason, exceptSessionId?: string): Promise<void> {
+    await this.sessions.revokeAllForUser(userId, reason, exceptSessionId);
+    this.emitSessionsRevoked(userId, exceptSessionId);
+  }
+
+  /** Tells observers (realtime) to drop the user's sockets, except the kept session's. */
+  private emitSessionsRevoked(userId: string, exceptSessionId?: string): void {
+    void this.emitter.emit({
+      name: "auth.sessions_revoked",
+      actorId: userId,
+      entityType: "user",
+      entityId: userId,
+      payload: { userId, ...(exceptSessionId ? { exceptSessionId } : {}) },
+    });
   }
 }
 

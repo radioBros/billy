@@ -17,7 +17,7 @@ import { SESSION_COOKIE_NAME } from "@/modules/auth/session.js";
  * `AuthService` (its `resolve` matches this shape).
  */
 export interface SessionResolver {
-  resolve(token: string | undefined): Promise<{ authContext: AuthContext } | null>;
+  resolve(token: string | undefined): Promise<{ authContext: AuthContext; session?: { id: string } } | null>;
 }
 
 export const extractSessionToken = (cookieHeader: string | undefined): string | undefined => {
@@ -43,4 +43,15 @@ export const authenticateHandshake = async (cookieHeader: string | undefined, re
   if (!token) return null;
   const resolved = await resolver.resolve(token);
   return resolved ? resolved.authContext : null;
+};
+
+/** Like {@link authenticateHandshake} but also returns the id of the session the socket authenticated with. */
+export const authenticateHandshakeSession = async (
+  cookieHeader: string | undefined,
+  resolver: SessionResolver,
+): Promise<{ authContext: AuthContext; sessionId: string | null } | null> => {
+  const token = extractSessionToken(cookieHeader);
+  if (!token) return null;
+  const resolved = await resolver.resolve(token);
+  return resolved ? { authContext: resolved.authContext, sessionId: resolved.session?.id ?? null } : null;
 };

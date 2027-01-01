@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeAll } from "vitest";
 import { createLogger, AppError } from "@billy/shared";
-import type { DomainEventEmitter } from "@/platform/service.js";
+import type { DomainEvent, DomainEventEmitter } from "@/platform/service.js";
 import { AuthService } from "@/modules/auth/auth-service.js";
 import { seedFirstAdmin } from "@/modules/auth/first-run.js";
 import type { User, UserStore } from "@/modules/auth/users.js";
@@ -126,6 +126,28 @@ describe("auth flow (first-run seed → login → resolve → logout)", () => {
     const res = expectAuthenticated(await svc.login(EMAIL, PASSWORD, "ip", "ua"));
     await svc.logout(res.token);
     expect(await svc.resolve(res.token)).toBeNull();
+  });
+
+  it("logout emits auth.session_revoked; revokeAll emits auth.sessions_revoked (with the kept session)", async () => {
+    const events: DomainEvent[] = [];
+    const users = new InMemoryUserStore();
+    const sessions = new InMemorySessionStore();
+    const svc = new AuthService({ users, sessions, emitter: { emit: (e) => void events.push(e) }, logger });
+    await seedFirstAdmin({ users, emitter, logger, email: EMAIL, password: PASSWORD });
+    const a = expectAuthenticated(await svc.login(EMAIL, PASSWORD, "ip", "ua"));
+    const b = expectAuthenticated(await svc.login(EMAIL, PASSWORD, "ip", "ua"));
+    const sidA = (await svc.resolve(a.token))!.session.id;
+    const sidB = (await svc.resolve(b.token))!.session.id;
+
+    await svc.logout(a.token);
+    const one = events.find((e) => e.name === "auth.session_revoked")!;
+    expect(one.entityId).toBe(sidA);
+    expect(one.payload).toEqual({ userId: a.principal.id });
+
+    await svc.revokeAll(a.principal.id, "admin_revoked", sidB);
+    const many = events.find((e) => e.name === "auth.sessions_revoked")!;
+    expect(many.payload).toEqual({ userId: a.principal.id, exceptSessionId: sidB });
+    expect(await svc.resolve(b.token)).not.toBeNull(); // kept session survives
   });
 
   it("wrong password and unknown email both → INVALID_CREDENTIALS (enumeration-safe)", async () => {
