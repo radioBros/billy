@@ -245,6 +245,7 @@ const resolveBrandingView = (raw: RawBrandingSources, locale: string, companyLog
     companyLogoUrl, // base64 data URI resolved once per render (byte-consistent with the worker).
     companyAddressLines: formatAddressLines(business?.address, locale),
     companyVatNumber: business?.vatNumber ?? undefined,
+    companyCountry: business?.address?.country ?? undefined,
     companyTaxCode: business?.taxCode ?? undefined,
     companyEmail: business?.email ?? undefined,
     logoPosition: documents?.logoPosition ?? "left",

@@ -255,3 +255,35 @@ const TABLE: Record<string, DocLabels> = { en: EN, it: IT, es: ES, fr: FR, de: D
  * code (use normalizeLocale/resolveDocumentLocale from locales.ts first).
  */
 export const docLabels = (locale: string): DocLabels => TABLE[locale] ?? EN;
+
+/**
+ * The tax-ID label that belongs in front of a party's tax number, by that party's
+ * country (ISO 3166-1 alpha-2). Countries whose business number is not a "VAT"
+ * number print their own name for it, the same in every document language (an
+ * Australian company's number is its ABN whatever language the invoice is in).
+ * Any other country (the EU, the UK, …) keeps the document language's VAT label.
+ */
+const COUNTRY_TAX_ID_LABEL: Record<string, string> = {
+  AU: "ABN",
+  NZ: "GST No.",
+  US: "Tax ID",
+  CA: "GST/HST No.",
+  CH: "UID",
+  LI: "UID",
+  IN: "GSTIN",
+  SG: "GST Reg. No.",
+  MY: "SST No.",
+  JP: "T-No.",
+  BR: "CNPJ",
+  MX: "RFC",
+  AR: "CUIT",
+  CL: "RUT",
+  CO: "NIT",
+  PE: "RUC",
+  RU: "ИНН",
+};
+
+export const taxIdLabel = (country: string | null | undefined, labels: DocLabels): string => {
+  const code = typeof country === "string" ? country.trim().toUpperCase() : "";
+  return COUNTRY_TAX_ID_LABEL[code] ?? labels.vat;
+};

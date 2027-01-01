@@ -451,6 +451,28 @@ describe("renderInvoiceHtml — redesigned layout (byte-identical to api templat
     expect(right).not.toContain('class="bank-details"');
   });
 
+  it("names each party's tax number after its own country (ABN for Australia), in any language", async () => {
+    const { renderInvoiceHtml } = await import("@/handlers/pdf.js");
+    const html = renderInvoiceHtml(
+      {
+        ...invoice,
+        clientSnapshot: {
+          displayName: "Kangaroo Pty Ltd",
+          vatNumber: "51 824 753 556",
+          billingAddress: { line1: "1 George St", city: "Sydney", postalCode: "2000", country: "AU" },
+        },
+      },
+      { ...branding, companyCountry: "AU", companyVatNumber: "12 345 678 901" },
+      "it",
+    );
+    expect(html).toContain("ABN: 51 824 753 556");
+    expect(html).toContain("ABN 12 345 678 901");
+    expect(html).not.toContain("P.IVA");
+    // A country with a VAT number keeps the document language's label.
+    const italian = renderInvoiceHtml(invoice, { ...branding, companyCountry: "IT" }, "it");
+    expect(italian).toContain("P.IVA IT99999999999");
+  });
+
   it("keeps the doc number in the header even when a custom documentHeaderHtml is set", async () => {
     const { renderInvoiceHtml } = await import("@/handlers/pdf.js");
     const custom = renderInvoiceHtml(invoice, { ...branding, documentHeaderHtml: "<div>Custom letterhead</div>" });

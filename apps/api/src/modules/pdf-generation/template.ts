@@ -15,7 +15,7 @@
  * preview; any change to layout/formatting MUST be mirrored in both files.
  */
 
-import { countryName, docLabels, type DocLabels } from "@billy/shared";
+import { countryName, docLabels, taxIdLabel, type DocLabels } from "@billy/shared";
 
 // ── Minimal structural view of the source documents (subset consumed here) ────
 // Kept local so the template is decoupled from the full invoice/quote entity and
@@ -127,6 +127,8 @@ export interface BrandingView {
  /** Pre-formatted company address lines (street / postal-city / province). */
   companyAddressLines?: string[];
   companyVatNumber?: string | null;
+  /** The company's own country (ISO alpha-2): picks its tax-ID label (ABN, VAT, …). */
+  companyCountry?: string | null;
   companyTaxCode?: string | null;
   companyEmail?: string | null;
  /** left = logo left / company details right; right INVERTS the columns. */
@@ -246,7 +248,7 @@ const renderClientBlock = (snap: TemplateClientSnapshot | null | undefined, loca
     addr?.line2 ? `<div class="line">${escapeHtml(addr.line2)}</div>` : "",
     localityLine ? `<div class="line">${escapeHtml(localityLine)}</div>` : "",
     snap.email ? `<div class="line">${escapeHtml(snap.email)}</div>` : "",
-    snap.vatNumber ? `<div class="line">${escapeHtml(labels.vat)}: ${escapeHtml(snap.vatNumber)}</div>` : "",
+    snap.vatNumber ? `<div class="line">${escapeHtml(taxIdLabel(snap.billingAddress?.country, labels))}: ${escapeHtml(snap.vatNumber)}</div>` : "",
     snap.taxCode ? `<div class="line">C.F.: ${escapeHtml(snap.taxCode)}</div>` : "",
   ];
   return lines.join("");
@@ -262,7 +264,7 @@ const renderCompanyLogo = (branding: BrandingView): string => {
 
 const renderCompanyBlock = (branding: BrandingView, labels: DocLabels, docTitle: string, docNumber: string, issueDate: string): string => {
   const idParts = [
-    branding.companyVatNumber ? `${escapeHtml(labels.vat)} ${escapeHtml(branding.companyVatNumber)}` : "",
+    branding.companyVatNumber ? `${escapeHtml(taxIdLabel(branding.companyCountry, labels))} ${escapeHtml(branding.companyVatNumber)}` : "",
     branding.companyTaxCode ? `C.F. ${escapeHtml(branding.companyTaxCode)}` : "",
   ].filter(Boolean);
   const addressLines = (branding.companyAddressLines ?? [])
@@ -344,7 +346,7 @@ const renderHeader = (branding: BrandingView, labels: DocLabels, docTitle: strin
 
 const renderSenderBlock = (branding: BrandingView, labels: DocLabels): string => {
   const lines = [
-    branding.companyVatNumber ? `<div class="line"><span class="label">${escapeHtml(labels.vat)}</span> ${escapeHtml(branding.companyVatNumber)}</div>` : "",
+    branding.companyVatNumber ? `<div class="line"><span class="label">${escapeHtml(taxIdLabel(branding.companyCountry, labels))}</span> ${escapeHtml(branding.companyVatNumber)}</div>` : "",
     branding.companyEmail ? `<div class="line"><span class="label">EMAIL</span> ${escapeHtml(branding.companyEmail)}</div>` : "",
   ].filter(Boolean);
   return lines.join("");
@@ -447,7 +449,7 @@ export const renderQuoteHtml = (quote: QuoteView, branding: BrandingView, locale
 
 const renderContractCompanyBlock = (branding: BrandingView, labels: DocLabels, contract: ContractView): string => {
   const idParts = [
-    branding.companyVatNumber ? `${escapeHtml(labels.vat)} ${escapeHtml(branding.companyVatNumber)}` : "",
+    branding.companyVatNumber ? `${escapeHtml(taxIdLabel(branding.companyCountry, labels))} ${escapeHtml(branding.companyVatNumber)}` : "",
     branding.companyTaxCode ? `C.F. ${escapeHtml(branding.companyTaxCode)}` : "",
   ].filter(Boolean);
   const addressLines = (branding.companyAddressLines ?? [])

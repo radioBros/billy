@@ -226,7 +226,7 @@ export {
 } from "./locales.js";
 
 // ── Document/email structural labels (localized to the recipient) ─────────────────
-export { docLabels, type DocLabels } from "./doc-labels.js";
+export { docLabels, taxIdLabel, type DocLabels } from "./doc-labels.js";
 
 // ── Localized company free-text (per-language notes/header/footer) ────────────────
 export {
