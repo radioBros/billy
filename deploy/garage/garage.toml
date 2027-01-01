@@ -1,0 +1,21 @@
+# Garage — Billy's S3-compatible object storage (replaces MinIO since 1.0.5).
+# Single node, one copy of each object (backups are the redundancy).
+# Secrets are NOT here: the RPC secret comes from GARAGE_RPC_SECRET (.env).
+# Provision the layout, the app key and the bucket once with
+# scripts/storage/garage-init.sh (idempotent).
+metadata_dir = "/var/lib/garage/meta"
+data_dir = "/var/lib/garage/data"
+db_engine = "sqlite"
+replication_factor = 1
+
+rpc_bind_addr = "[::]:3901"
+rpc_public_addr = "127.0.0.1:3901"
+
+[s3_api]
+# Clients must sign requests for this region (MINIO_REGION).
+s3_region = "garage"
+api_bind_addr = "[::]:3900"
+
+[admin]
+# /health on this port answers 200 only when the node can serve reads/writes.
+api_bind_addr = "[::]:3903"

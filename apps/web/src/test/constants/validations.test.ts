@@ -116,11 +116,11 @@ describe("serviceUrl (internal service addresses)", () => {
   });
 });
 
-describe("passwordPolicy (mirrors the API PasswordPolicy: 8–200 chars)", () => {
-  it.each(["password1", "12345678", "        ", "x".repeat(200)])("accepts %s", (v) =>
+describe("passwordPolicy (mirrors the API PasswordPolicy: 12–200 chars)", () => {
+  it.each(["fresh-orbit-1", "123456789012", "            ", "x".repeat(200)])("accepts %s", (v) =>
     expect(ok(validations.required.passwordPolicy, v)).toBe(true),
   );
-  it.each(["", "1234567", "x".repeat(201), null, undefined])("rejects %s", (v) =>
+  it.each(["", "12345678901", "x".repeat(201), null, undefined])("rejects %s", (v) =>
     expect(ok(validations.required.passwordPolicy, v)).toBe(false),
   );
 });
@@ -132,4 +132,17 @@ describe("slug (mirrors the API account slug: trim + lowercase, 2–48, inner hy
   it.each(["a", "-acme", "acme-", "acme srl", "acme_srl", "àcme", "x".repeat(49)])("rejects %s", (v) =>
     expect(ok(validations.slug, v)).toBe(false),
   );
+});
+
+describe("passwordMatch / totpCode", () => {
+  it("passwordMatch compares against the live value", async () => {
+    const { passwordMatch } = await import("@/constants/validations");
+    let pw = "alpha-bravo-1";
+    const rule = passwordMatch(() => pw);
+    expect(rule("alpha-bravo-1")).toBe(true);
+    pw = "changed";
+    expect(rule("alpha-bravo-1")).not.toBe(true);
+  });
+  it.each(["123456"])("totpCode accepts %s", (v) => expect(ok(validations.required.totpCode, v)).toBe(true));
+  it.each(["", "12345", "1234567", "abcdef"])("totpCode rejects %s", (v) => expect(ok(validations.required.totpCode, v)).toBe(false));
 });

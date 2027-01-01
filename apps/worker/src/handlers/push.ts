@@ -1,6 +1,7 @@
 import type { Logger } from "@billy/shared";
 import type { NotificationJob } from "@billy/types";
-import { MongoClient } from "mongodb";
+import type { MongoClient } from "mongodb";
+import { lazyMongo } from "@/mongo-client.js";
 import webpush from "web-push";
 import type { ProcessorContext } from "@/processors.js";
 
@@ -18,7 +19,7 @@ import type { ProcessorContext } from "@/processors.js";
  *      the rendered title/body — the most recent `notifications` row matching
  *      (userId, entityId, type=eventType), newest first; falls back to a generic
  *      title derived from eventType when none is found,
- *   3. loads the user's push subscriptions (`pushSubscriptions`, one per device),
+ *   3. loads the user's push subscriptions for the job's account (`pushSubscriptions`, one per device),
  *   4. sends the SW payload to each; PRUNES dead endpoints on 404/410 (Gone) by
  *      deleting the subscription doc, logs + continues on other per-send errors
  *      so one bad device never fails the whole job.
@@ -81,15 +82,8 @@ const ensureVapid = (logger: Logger): boolean => {
 };
 
 // ── Lazy Mongo (mirrors handlers/pdf.ts getMongo()) ──────────────────────────
-let mongoClient: MongoClient | null = null;
-
-const getMongo = (): MongoClient => {
-  if (!mongoClient) {
-    const uri = process.env.MONGO_URI ?? "mongodb://localhost:27017/billy";
-    mongoClient = new MongoClient(uri, { serverSelectionTimeoutMS: 2000 });
-  }
-  return mongoClient;
-};
+const mongo = lazyMongo(() => process.env.MONGO_URI ?? "mongodb://localhost:27017/billy");
+const getMongo = (): Promise<MongoClient> => mongo.get();
 
 const fallbackTitle = (eventType: string): string => {
   const words = eventType.replace(/[._-]+/g, " ").trim();
@@ -116,7 +110,7 @@ const deepLink = (doc: NotificationDoc | null, payload: NotificationJob): string
 };
 
 const findNotificationDoc = async (payload: NotificationJob): Promise<NotificationDoc | null> => {
-  const db = getMongo().db();
+  const db = (await getMongo()).db();
   const doc = await db
     .collection<NotificationDoc>(NOTIFICATIONS_COLLECTION)
     .findOne(
@@ -126,17 +120,17 @@ const findNotificationDoc = async (payload: NotificationJob): Promise<Notificati
   return (doc as NotificationDoc | null) ?? null;
 };
 
-const loadSubscriptions = async (userId: string): Promise<PushSubscriptionDoc[]> => {
-  const db = getMongo().db();
+const loadSubscriptions = async (userId: string, accountId: string): Promise<PushSubscriptionDoc[]> => {
+  const db = (await getMongo()).db();
   const docs = await db
     .collection<PushSubscriptionDoc>(PUSH_SUBSCRIPTIONS_COLLECTION)
-    .find({ userId } as never, { projection: { _id: 0, endpoint: 1, keys: 1 } })
+    .find({ userId, accountId } as never, { projection: { _id: 0, endpoint: 1, keys: 1 } })
     .toArray();
   return docs as PushSubscriptionDoc[];
 };
 
 const pruneSubscription = async (endpoint: string): Promise<void> => {
-  const db = getMongo().db();
+  const db = (await getMongo()).db();
   await db.collection(PUSH_SUBSCRIPTIONS_COLLECTION).deleteOne({ endpoint } as never);
 };
 
@@ -165,7 +159,7 @@ export const pushHandler = async (payload: NotificationJob, ctx: ProcessorContex
   const body = doc?.body?.trim() || "";
   const url = deepLink(doc, payload);
 
-  const subscriptions = await loadSubscriptions(payload.userId);
+  const subscriptions = await loadSubscriptions(payload.userId, payload.accountId);
   if (subscriptions.length === 0) {
     logger.info(
       { queue: "notifications", userId: payload.userId, eventType: payload.eventType },

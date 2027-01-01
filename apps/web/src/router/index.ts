@@ -17,6 +17,18 @@ const routes: RouteRecordRaw[] = [
     meta: { public: true, title: "Sign in" },
   },
   {
+    path: "/forgot-password",
+    name: "forgot-password",
+    component: () => import("@/pages/ForgotPassword.vue"),
+    meta: { public: true, title: "Reset password" },
+  },
+  {
+    path: "/reset-password",
+    name: "reset-password",
+    component: () => import("@/pages/ResetPassword.vue"),
+    meta: { public: true, title: "Choose a new password" },
+  },
+  {
     path: "/",
     component: () => import("@/layouts/AppShell.vue"),
     children: [
@@ -272,7 +284,8 @@ const routes: RouteRecordRaw[] = [
         path: "ops/logs",
         name: "ops-logs",
         component: () => import("@/pages/ops/LogsPage.vue"),
-        meta: { title: "Logs", requiresCapability: "canManageSettings" },
+        // Host-wide logs/job failures span every account → sysadmin only (API-enforced too).
+        meta: { title: "Logs", requiresSysadmin: true },
       },
     ],
   },
@@ -303,8 +316,16 @@ router.beforeEach(async (to) => {
   if (isPublic && auth.isAuthenticated && to.name === "login") {
     return { path: "/" };
   }
+  // Admin-set / first-run password: until it is changed, every protected route
+  // leads to the password screen (the API also refuses writes until then).
+  if (!isPublic && auth.principal?.mustChangePassword && to.path !== "/settings/customization") {
+    return { path: "/settings/customization", query: { mustChangePassword: "1" } };
+  }
   // Capability gate: a route may require a capability;
   // an authenticated user lacking it is redirected home rather than shown the page.
+  if (to.meta.requiresSysadmin === true && auth.principal?.isSysadmin !== true) {
+    return { path: "/" };
+  }
   const requiredCap = to.meta.requiresCapability as keyof Capabilities | undefined;
   if (requiredCap && auth.principal?.capabilities[requiredCap] !== true) {
     return { path: "/" };

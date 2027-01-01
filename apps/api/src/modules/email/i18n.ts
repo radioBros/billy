@@ -54,6 +54,10 @@ export interface PasswordResetVars {
   link: string;
   expiry: string;
 }
+export interface PasswordChangedVars {
+  /** Link to start a new reset ("this wasn't me"). */
+  link: string;
+}
 export interface EmailVerificationVars {
   link: string;
   code: string;
@@ -87,6 +91,7 @@ interface EmailCatalog {
   "invoice-sent": LocaleMap<InvoiceVars>;
   "quote-sent": LocaleMap<QuoteVars>;
   "password-reset": LocaleMap<PasswordResetVars>;
+  "password-changed": LocaleMap<PasswordChangedVars>;
   "email-verification": LocaleMap<EmailVerificationVars>;
   "generic-notification": LocaleMap<GenericVars>;
 }
@@ -341,6 +346,64 @@ export const EMAIL_I18N: EmailCatalog = {
     },
   },
 
+  "password-changed": {
+    en: {
+      subject: () => "Your password was changed",
+      htmlBody: (v) =>
+        `<p>Your Billy password was just changed.</p><p>If this was you, no action is needed.</p>` +
+        (v.link ? `<p>If this was NOT you, reset your password right away and contact your administrator: <a href="${v.link}">Reset your password</a></p>` : ""),
+      textBody: (v) =>
+        `Your Billy password was just changed.\n\nIf this was you, no action is needed.` + (v.link ? `\n\nIf this was NOT you, reset your password right away and contact your administrator: ${v.link}` : "") + `\n`,
+    },
+    es: {
+      subject: () => "Su contraseña ha sido cambiada",
+      htmlBody: (v) =>
+        `<p>La contraseña de su cuenta Billy acaba de cambiarse.</p><p>Si fue usted, no tiene que hacer nada.</p>` +
+        (v.link ? `<p>Si NO fue usted, restablezca su contraseña de inmediato y contacte con su administrador: <a href="${v.link}">Restablecer su contraseña</a></p>` : ""),
+      textBody: (v) =>
+        `La contraseña de su cuenta Billy acaba de cambiarse.\n\nSi fue usted, no tiene que hacer nada.` + (v.link ? `\n\nSi NO fue usted, restablezca su contraseña de inmediato y contacte con su administrador: ${v.link}` : "") + `\n`,
+    },
+    it: {
+      subject: () => "La sua password è stata modificata",
+      htmlBody: (v) =>
+        `<p>La password del suo account Billy è appena stata modificata.</p><p>Se è stato lei, non deve fare nulla.</p>` +
+        (v.link ? `<p>Se NON è stato lei, reimposti subito la password e contatti il suo amministratore: <a href="${v.link}">Reimposti la password</a></p>` : ""),
+      textBody: (v) =>
+        `La password del suo account Billy è appena stata modificata.\n\nSe è stato lei, non deve fare nulla.` + (v.link ? `\n\nSe NON è stato lei, reimposti subito la password e contatti il suo amministratore: ${v.link}` : "") + `\n`,
+    },
+    fr: {
+      subject: () => "Votre mot de passe a été modifié",
+      htmlBody: (v) =>
+        `<p>Le mot de passe de votre compte Billy vient d'être modifié.</p><p>Si c'est bien vous, aucune action n'est nécessaire.</p>` +
+        (v.link ? `<p>Si ce n'est PAS vous, réinitialisez immédiatement votre mot de passe et contactez votre administrateur : <a href="${v.link}">Réinitialiser votre mot de passe</a></p>` : ""),
+      textBody: (v) =>
+        `Le mot de passe de votre compte Billy vient d'être modifié.\n\nSi c'est bien vous, aucune action n'est nécessaire.` + (v.link ? `\n\nSi ce n'est PAS vous, réinitialisez immédiatement votre mot de passe et contactez votre administrateur : ${v.link}` : "") + `\n`,
+    },
+    ru: {
+      subject: () => "Ваш пароль был изменён",
+      htmlBody: (v) =>
+        `<p>Пароль вашей учётной записи Billy только что был изменён.</p><p>Если это были вы, ничего делать не нужно.</p>` +
+        (v.link ? `<p>Если это были НЕ вы, немедленно сбросьте пароль и свяжитесь с администратором: <a href="${v.link}">Сбросить пароль</a></p>` : ""),
+      textBody: (v) =>
+        `Пароль вашей учётной записи Billy только что был изменён.\n\nЕсли это были вы, ничего делать не нужно.` + (v.link ? `\n\nЕсли это были НЕ вы, немедленно сбросьте пароль и свяжитесь с администратором: ${v.link}` : "") + `\n`,
+    },
+    pt: {
+      subject: () => "A sua palavra-passe foi alterada",
+      htmlBody: (v) =>
+        `<p>A palavra-passe da sua conta Billy acabou de ser alterada.</p><p>Se foi você, não precisa de fazer nada.</p>` +
+        (v.link ? `<p>Se NÃO foi você, redefina já a sua palavra-passe e contacte o seu administrador: <a href="${v.link}">Redefinir a sua palavra-passe</a></p>` : ""),
+      textBody: (v) =>
+        `A palavra-passe da sua conta Billy acabou de ser alterada.\n\nSe foi você, não precisa de fazer nada.` + (v.link ? `\n\nSe NÃO foi você, redefina já a sua palavra-passe e contacte o seu administrador: ${v.link}` : "") + `\n`,
+    },
+    de: {
+      subject: () => "Ihr Passwort wurde geändert",
+      htmlBody: (v) =>
+        `<p>Das Passwort Ihres Billy-Kontos wurde soeben geändert.</p><p>Wenn Sie das waren, ist nichts zu tun.</p>` +
+        (v.link ? `<p>Wenn Sie das NICHT waren, setzen Sie Ihr Passwort sofort zurück und wenden Sie sich an Ihren Administrator: <a href="${v.link}">Passwort zurücksetzen</a></p>` : ""),
+      textBody: (v) =>
+        `Das Passwort Ihres Billy-Kontos wurde soeben geändert.\n\nWenn Sie das waren, ist nichts zu tun.` + (v.link ? `\n\nWenn Sie das NICHT waren, setzen Sie Ihr Passwort sofort zurück und wenden Sie sich an Ihren Administrator: ${v.link}` : "") + `\n`,
+    },
+  },
   "email-verification": {
     en: {
       subject: () => "Verify your email address",

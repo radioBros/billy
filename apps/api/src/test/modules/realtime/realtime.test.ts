@@ -204,3 +204,22 @@ describe("createSubscribableEmitter", () => {
     ]);
   });
 });
+
+describe("handshakeOriginAllowed — cross-site WebSocket hijacking guard", () => {
+  it("accepts only the app's own origin in production", async () => {
+    const { handshakeOriginAllowed } = await import("@/modules/realtime/index.js");
+    const app = "https://billy.example.com";
+    expect(handshakeOriginAllowed("https://billy.example.com", app, true)).toBe(true);
+    expect(handshakeOriginAllowed("https://evil.example.com", app, true)).toBe(false);
+    expect(handshakeOriginAllowed("http://billy.example.com", app, true)).toBe(false);
+    expect(handshakeOriginAllowed("http://localhost:3489", app, true)).toBe(false);
+    // No Origin: not a browser, so no victim cookie; the session check decides.
+    expect(handshakeOriginAllowed(undefined, app, true)).toBe(true);
+  });
+
+  it("also allows localhost in development", async () => {
+    const { handshakeOriginAllowed } = await import("@/modules/realtime/index.js");
+    expect(handshakeOriginAllowed("http://localhost:3489", "http://localhost:3480", false)).toBe(true);
+    expect(handshakeOriginAllowed("https://evil.example.com", "http://localhost:3480", false)).toBe(false);
+  });
+});

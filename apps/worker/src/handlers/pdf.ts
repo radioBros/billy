@@ -1,10 +1,13 @@
 import { randomUUID } from "node:crypto";
-import { AppError, countryName, docLabels, resolveDocumentLocale, resolveLocalized, resolvePlaceholders, type DocLabels, type LocalizedText, type Logger, type TemplateContext } from "@billy/shared";
+import { sanitizeDocumentHtml } from "@billy/shared/sanitize-html";
+import { AppError, countryName, docLabels, taxIdLabel, resolveDocumentLocale, resolveLocalized, resolvePlaceholders, type DocLabels, type LocalizedText, type Logger, type TemplateContext } from "@billy/shared";
 import type { PdfJob } from "@billy/types";
 import { Queue } from "bullmq";
 import { Redis } from "ioredis";
-import { Client as MinioClient } from "minio";
-import { MongoClient, ObjectId } from "mongodb";
+import type { Client as MinioClient } from "minio";
+import { objectStorage } from "@/object-storage.js";
+import { ObjectId, type MongoClient } from "mongodb";
+import { lazyMongo } from "@/mongo-client.js";
 import { chromium, type Browser } from "playwright";
 import type { ProcessorContext } from "@/processors.js";
 
@@ -143,6 +146,8 @@ interface BrandingView {
   /** Pre-formatted company address lines (street / postal-city / province). */
   companyAddressLines?: string[];
   companyVatNumber?: string | null;
+  /** The company's own country (ISO alpha-2): picks its tax-ID label (ABN, VAT, …). */
+  companyCountry?: string | null;
   companyTaxCode?: string | null;
   companyEmail?: string | null;
   /** left = logo left / company details right; right INVERTS the columns. */
@@ -307,7 +312,7 @@ const renderClientBlock = (snap: TemplateClientSnapshot | null | undefined, loca
     addr?.line2 ? `<div class="line">${escapeHtml(addr.line2)}</div>` : "",
     localityLine ? `<div class="line">${escapeHtml(localityLine)}</div>` : "",
     snap.email ? `<div class="line">${escapeHtml(snap.email)}</div>` : "",
-    snap.vatNumber ? `<div class="line">${escapeHtml(labels.vat)}: ${escapeHtml(snap.vatNumber)}</div>` : "",
+    snap.vatNumber ? `<div class="line">${escapeHtml(taxIdLabel(snap.billingAddress?.country, labels))}: ${escapeHtml(snap.vatNumber)}</div>` : "",
     snap.taxCode ? `<div class="line">C.F.: ${escapeHtml(snap.taxCode)}</div>` : "",
   ];
   return lines.join("");
@@ -323,7 +328,7 @@ const renderCompanyLogo = (branding: BrandingView): string => {
 
 const renderCompanyBlock = (branding: BrandingView, labels: DocLabels, docTitle: string, docNumber: string, issueDate: string): string => {
   const idParts = [
-    branding.companyVatNumber ? `${escapeHtml(labels.vat)} ${escapeHtml(branding.companyVatNumber)}` : "",
+    branding.companyVatNumber ? `${escapeHtml(taxIdLabel(branding.companyCountry, labels))} ${escapeHtml(branding.companyVatNumber)}` : "",
     branding.companyTaxCode ? `C.F. ${escapeHtml(branding.companyTaxCode)}` : "",
   ].filter(Boolean);
   const addressLines = (branding.companyAddressLines ?? [])
@@ -394,7 +399,7 @@ const renderTotals = (rows: TotalsRow[], currency: string): string => {
 const renderHeader = (branding: BrandingView, labels: DocLabels, docTitle: string, docNumber: string, issueDate: string): string => {
   const logoInner =
     branding.documentHeaderHtml && branding.documentHeaderHtml.trim().length > 0
-      ? branding.documentHeaderHtml // trusted admin-configured fragment
+      ? sanitizeDocumentHtml(branding.documentHeaderHtml) // admin fragment, re-sanitized at render
       : renderCompanyLogo(branding);
   const logoCol = `<div class="logo-col">${logoInner}</div>`;
   const onRight = branding.logoPosition === "right";
@@ -405,7 +410,7 @@ const renderHeader = (branding: BrandingView, labels: DocLabels, docTitle: strin
 
 const renderSenderBlock = (branding: BrandingView, labels: DocLabels): string => {
   const lines = [
-    branding.companyVatNumber ? `<div class="line"><span class="label">${escapeHtml(labels.vat)}</span> ${escapeHtml(branding.companyVatNumber)}</div>` : "",
+    branding.companyVatNumber ? `<div class="line"><span class="label">${escapeHtml(taxIdLabel(branding.companyCountry, labels))}</span> ${escapeHtml(branding.companyVatNumber)}</div>` : "",
     branding.companyEmail ? `<div class="line"><span class="label">EMAIL</span> ${escapeHtml(branding.companyEmail)}</div>` : "",
   ].filter(Boolean);
   return lines.join("");
@@ -413,7 +418,7 @@ const renderSenderBlock = (branding: BrandingView, labels: DocLabels): string =>
 
 const renderFooter = (branding: BrandingView): string => {
   if (branding.documentFooterHtml && branding.documentFooterHtml.trim().length > 0) {
-    return `<div class="doc-footer">${branding.documentFooterHtml}</div>`;
+    return `<div class="doc-footer">${sanitizeDocumentHtml(branding.documentFooterHtml)}</div>`;
   }
   // No app-name signature on documents — only an admin-configured footer renders.
   return "";
@@ -506,7 +511,7 @@ export const renderQuoteHtml = (quote: QuoteView, branding: BrandingView, locale
 
 const renderContractCompanyBlock = (branding: BrandingView, labels: DocLabels, contract: ContractView): string => {
   const idParts = [
-    branding.companyVatNumber ? `${escapeHtml(labels.vat)} ${escapeHtml(branding.companyVatNumber)}` : "",
+    branding.companyVatNumber ? `${escapeHtml(taxIdLabel(branding.companyCountry, labels))} ${escapeHtml(branding.companyVatNumber)}` : "",
     branding.companyTaxCode ? `C.F. ${escapeHtml(branding.companyTaxCode)}` : "",
   ].filter(Boolean);
   const addressLines = (branding.companyAddressLines ?? [])
@@ -527,7 +532,7 @@ const renderContractHeader = (branding: BrandingView, labels: DocLabels, contrac
   const headerHtml = branding.contractHeaderHtml ?? branding.documentHeaderHtml;
   const logoInner =
     headerHtml && headerHtml.trim().length > 0
-      ? headerHtml // trusted admin-configured fragment
+      ? sanitizeDocumentHtml(headerHtml) // admin fragment, re-sanitized at render
       : renderCompanyLogo(branding);
   const logoCol = `<div class="logo-col">${logoInner}</div>`;
   const onRight = branding.logoPosition === "right";
@@ -538,7 +543,7 @@ const renderContractHeader = (branding: BrandingView, labels: DocLabels, contrac
 
 const renderContractFooter = (branding: BrandingView): string => {
   if (branding.contractFooterHtml && branding.contractFooterHtml.trim().length > 0) {
-    return `<div class="doc-footer">${branding.contractFooterHtml}</div>`;
+    return `<div class="doc-footer">${sanitizeDocumentHtml(branding.contractFooterHtml)}</div>`;
   }
   return renderFooter(branding);
 };
@@ -610,32 +615,12 @@ const getBrowser = async (): Promise<Browser> => {
   return browserPromise;
 };
 
-/** Lazy MinIO client from @billy/config env (constructed once, reused). */
-let minioClient: MinioClient | null = null;
+/** The shared S3 client (object-storage.ts). */
+const getMinio = (): MinioClient => objectStorage();
 
-const getMinio = (): MinioClient => {
-  if (!minioClient) {
-    minioClient = new MinioClient({
-      endPoint: process.env.MINIO_ENDPOINT ?? "localhost",
-      port: process.env.MINIO_PORT ? Number(process.env.MINIO_PORT) : 9000,
-      useSSL: (process.env.MINIO_USE_SSL ?? "false") === "true",
-      accessKey: process.env.MINIO_ACCESS_KEY ?? "billy-admin",
-      secretKey: process.env.MINIO_SECRET_KEY ?? "change-me-in-env",
-    });
-  }
-  return minioClient;
-};
-
-/** Lazy Mongo client (short server-selection timeout; reused across jobs). */
-let mongoClient: MongoClient | null = null;
-
-const getMongo = (): MongoClient => {
-  if (!mongoClient) {
-    const uri = process.env.MONGO_URI ?? "mongodb://localhost:27017/billy";
-    mongoClient = new MongoClient(uri, { serverSelectionTimeoutMS: 2000 });
-  }
-  return mongoClient;
-};
+/** Lazy Mongo client (short server-selection timeout; reused across jobs; self-heals a failed connect). */
+const mongo = lazyMongo(() => process.env.MONGO_URI ?? "mongodb://localhost:27017/billy");
+const getMongo = (): Promise<MongoClient> => mongo.get();
 
 /** Lazy recurring-queue producer (mirrors recurring.ts's lazy pattern) — used to
  *  kick an immediate tick when a freshly-rendered PDF belongs to an
@@ -662,7 +647,7 @@ const kickAutoSendIfPending = async (
 ): Promise<void> => {
   if (documentType !== "invoice" && documentType !== "proforma") return;
   try {
-    const db = getMongo().db();
+    const db = (await getMongo()).db();
     const coll = documentType === "invoice" ? "invoices" : "proformas";
     const doc = await db
       .collection(coll)
@@ -756,43 +741,43 @@ interface StoredContract extends ContractView {
   id: string;
 }
 
-const fetchInvoice = async (id: string): Promise<StoredInvoice | null> => {
-  const db = getMongo().db();
+const fetchInvoice = async (id: string, accountId: string): Promise<StoredInvoice | null> => {
+  const db = (await getMongo()).db();
   const doc = await db
     .collection<StoredInvoice>("invoices")
-    .findOne({ id, deletedAt: null } as never, { projection: { _id: 0 } });
+    .findOne({ id, accountId, deletedAt: null } as never, { projection: { _id: 0 } });
   return (doc as StoredInvoice | null) ?? null;
 };
 
-const fetchQuote = async (id: string): Promise<StoredQuote | null> => {
-  const db = getMongo().db();
+const fetchQuote = async (id: string, accountId: string): Promise<StoredQuote | null> => {
+  const db = (await getMongo()).db();
   const doc = await db
     .collection<StoredQuote>("quotes")
-    .findOne({ id, deletedAt: null } as never, { projection: { _id: 0 } });
+    .findOne({ id, accountId, deletedAt: null } as never, { projection: { _id: 0 } });
   return (doc as StoredQuote | null) ?? null;
 };
 
-const fetchProforma = async (id: string): Promise<StoredProforma | null> => {
-  const db = getMongo().db();
+const fetchProforma = async (id: string, accountId: string): Promise<StoredProforma | null> => {
+  const db = (await getMongo()).db();
   const doc = await db
     .collection<StoredProforma>("proformas")
-    .findOne({ id, deletedAt: null } as never, { projection: { _id: 0 } });
+    .findOne({ id, accountId, deletedAt: null } as never, { projection: { _id: 0 } });
   return (doc as StoredProforma | null) ?? null;
 };
 
-const fetchCreditNote = async (id: string): Promise<StoredCreditNote | null> => {
-  const db = getMongo().db();
+const fetchCreditNote = async (id: string, accountId: string): Promise<StoredCreditNote | null> => {
+  const db = (await getMongo()).db();
   const doc = await db
     .collection<StoredCreditNote>("creditNotes")
-    .findOne({ id, deletedAt: null } as never, { projection: { _id: 0 } });
+    .findOne({ id, accountId, deletedAt: null } as never, { projection: { _id: 0 } });
   return (doc as StoredCreditNote | null) ?? null;
 };
 
 const fetchContract = async (id: string, accountId: string): Promise<StoredContract | null> => {
-  const db = getMongo().db();
+  const db = (await getMongo()).db();
   const doc = (await db
     .collection<StoredContract>("contracts")
-    .findOne({ id, deletedAt: null } as never, { projection: { _id: 0 } })) as StoredContract | null;
+    .findOne({ id, accountId, deletedAt: null } as never, { projection: { _id: 0 } })) as StoredContract | null;
   if (!doc) return null;
   // Contracts carry no embedded client snapshot — resolve the live client so
   // the rendered PDF shows the client's NAME (never the raw id). Archived
@@ -957,7 +942,7 @@ const bankLinesFromSnapshot = (snapshot?: { details: string } | null): string[] 
  */
 const fetchBrandingSources = async (accountId: string): Promise<RawBrandingSources | null> => {
   try {
-    const db = getMongo().db();
+    const db = (await getMongo()).db();
     const settings = db.collection<{ key: string; data: Record<string, unknown> }>("settings");
     // Per-account settings singletons — scope by the rendered document's account.
     const [brandingDoc, businessDoc, documentsDoc, localizationDoc] = await Promise.all([
@@ -1001,7 +986,7 @@ export const resolveLogoDataUri = async (
 ): Promise<string | undefined> => {
   if (!fileId) return undefined;
   try {
-    const db = getMongo().db();
+    const db = (await getMongo()).db();
     const file = await db
       .collection<{ id: string; objectKey: string; contentType: string; scanStatus: string }>(FILES_COLLECTION)
       .findOne({ id: fileId, deletedAt: null, accountId } as never, { projection: { _id: 0 } });
@@ -1045,6 +1030,7 @@ const resolveBrandingView = (raw: RawBrandingSources, locale: string, companyLog
     companyLogoUrl,
     companyAddressLines: formatAddressLines(business?.address, locale),
     companyVatNumber: business?.vatNumber ?? undefined,
+    companyCountry: business?.address?.country ?? undefined,
     companyTaxCode: business?.taxCode ?? undefined,
     companyEmail: business?.email ?? undefined,
     logoPosition: documents?.logoPosition ?? "left",
@@ -1056,6 +1042,7 @@ const resolveBrandingView = (raw: RawBrandingSources, locale: string, companyLog
 // ── FileObject write (matches the shape BaseRepository persists / FileService reads) ──
 
 const upsertFileObject = async (fields: {
+  accountId: string;
   ownerType: string;
   ownerId: string;
   filename: string;
@@ -1063,11 +1050,17 @@ const upsertFileObject = async (fields: {
   objectKey: string;
   uploadedBy: string;
 }): Promise<string> => {
-  const db = getMongo().db();
+  const db = (await getMongo()).db();
   const ts = new Date().toISOString();
   const newId = new ObjectId().toHexString();
   const result = await db.collection(FILES_COLLECTION).findOneAndUpdate(
-    { ownerType: fields.ownerType, ownerId: fields.ownerId, contentType: PDF_CONTENT_TYPE, deletedAt: null } as never,
+    {
+      accountId: fields.accountId,
+      ownerType: fields.ownerType,
+      ownerId: fields.ownerId,
+      contentType: PDF_CONTENT_TYPE,
+      deletedAt: null,
+    } as never,
     {
       $set: {
         filename: fields.filename,
@@ -1080,6 +1073,7 @@ const upsertFileObject = async (fields: {
       $inc: { version: 1 },
       $setOnInsert: {
         id: newId,
+        accountId: fields.accountId,
         ownerType: fields.ownerType,
         ownerId: fields.ownerId,
         contentType: PDF_CONTENT_TYPE,
@@ -1138,7 +1132,7 @@ export const pdfHandler = async (payload: PdfJob, ctx: ProcessorContext): Promis
   let docNumber: string;
 
   if (documentType === "invoice") {
-    const invoice = await fetchInvoice(documentId);
+    const invoice = await fetchInvoice(documentId, accountId);
     if (!invoice) throw new AppError("PDF_GENERATION_FAILED", `Invoice not found: ${documentId}`);
     docNumber = invoice.invoiceNumber ?? `invoice-${documentId}`;
     const { locale, branding } = brandingFor(invoice.clientSnapshot?.preferredLanguage);
@@ -1148,19 +1142,19 @@ export const pdfHandler = async (payload: PdfJob, ctx: ProcessorContext): Promis
     // carry their own snapshot too; quotes/credit notes/contracts print none.
     html = renderInvoiceHtml(resolved, { ...branding, bankLines: bankLinesFromSnapshot(invoice.bankSnapshot) }, locale);
   } else if (documentType === "quote") {
-    const quote = await fetchQuote(documentId);
+    const quote = await fetchQuote(documentId, accountId);
     if (!quote) throw new AppError("PDF_GENERATION_FAILED", `Quote not found: ${documentId}`);
     docNumber = quote.quoteNumber ?? `quote-${documentId}`;
     const { locale, branding } = brandingFor(quote.clientSnapshot?.preferredLanguage);
     html = renderQuoteHtml(resolveDocText(quote, branding, docNumber), branding, locale);
   } else if (documentType === "proforma") {
-    const proforma = await fetchProforma(documentId);
+    const proforma = await fetchProforma(documentId, accountId);
     if (!proforma) throw new AppError("PDF_GENERATION_FAILED", `Proforma not found: ${documentId}`);
     docNumber = proforma.proformaNumber ?? `proforma-${documentId}`;
     const { locale, branding } = brandingFor(proforma.clientSnapshot?.preferredLanguage);
     html = renderProformaHtml(resolveDocText(proforma, branding, docNumber), branding, locale);
   } else if (documentType === "credit-note") {
-    const creditNote = await fetchCreditNote(documentId);
+    const creditNote = await fetchCreditNote(documentId, accountId);
     if (!creditNote) throw new AppError("PDF_GENERATION_FAILED", `Credit note not found: ${documentId}`);
     docNumber = creditNote.creditNoteNumber ?? `credit-note-${documentId}`;
     const { locale, branding } = brandingFor(creditNote.clientSnapshot?.preferredLanguage);
@@ -1189,13 +1183,21 @@ export const pdfHandler = async (payload: PdfJob, ctx: ProcessorContext): Promis
       logger.error({ queue: "pdf", documentType, documentId, err }, "chromium unavailable — ships in worker image; failing to retry/DLQ");
       throw new AppError("PDF_GENERATION_FAILED", "Chromium unavailable — cannot render PDF");
     }
-    const page = await browser.newPage();
+    // Isolated, script-free context with ALL network blocked except data:/about:.
+    // The HTML embeds admin-configured raw fragments (header/footer), so the
+    // renderer must never reach internal hosts (SSRF) or file:// URLs.
+    const context = await browser.newContext({ javaScriptEnabled: false, serviceWorkers: "block" });
+    await context.route("**/*", (route) => {
+      const url = route.request().url();
+      return url.startsWith("data:") || url.startsWith("about:") ? route.continue() : route.abort();
+    });
+    const page = await context.newPage();
     try {
       await page.setContent(html, { waitUntil: "networkidle" });
       const bytes = await page.pdf({ format: "A4", printBackground: true });
       pdf = Buffer.from(bytes);
     } finally {
-      await page.close();
+      await context.close();
     }
   } catch (err) {
     if (err instanceof AppError) throw err;
@@ -1217,6 +1219,7 @@ export const pdfHandler = async (payload: PdfJob, ctx: ProcessorContext): Promis
   }
 
   const fileId = await upsertFileObject({
+    accountId,
     ownerType: documentType,
     ownerId: documentId,
     filename: `${docNumber}.pdf`,

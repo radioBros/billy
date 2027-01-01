@@ -37,6 +37,9 @@ const fakeDb = (seed: Record<string, Record<string, unknown>[]>) => {
         }
         return rows[0] ?? null;
       },
+      find(filter: Record<string, unknown>) {
+        return { toArray: async () => docs.filter((d) => evalFilter(d, filter)).map((d) => ({ ...d })) };
+      },
       async countDocuments(filter: Record<string, unknown> = {}) {
         return docs.filter((d) => evalFilter(d, filter)).length;
       },
@@ -84,6 +87,28 @@ describe("migrateTenancy", () => {
     expect(store.invoices![0]!.accountId).toBe("default");
     // u1 (later admin) is attached to the default account.
     expect(store.users!.find((u) => u.id === "u1")!.accountId).toBe("default");
+  });
+
+  it("stamps push subscriptions with the owning user's accountId (unknown/sysadmin → default), never deleting", async () => {
+    const { store, db } = fakeDb({
+      users: [
+        { id: "sys", role: "sysadmin", accountId: null, status: "active", deletedAt: null, createdAt: "2026-01-01" },
+        { id: "u1", role: "member", accountId: "acme", status: "active", deletedAt: null, createdAt: "2026-02-01" },
+      ],
+      pushSubscriptions: [
+        { id: "p1", userId: "u1", endpoint: "e1" },
+        { id: "p2", userId: "sys", endpoint: "e2" },
+        { id: "p3", userId: "ghost", endpoint: "e3" },
+        { id: "p4", userId: "u1", endpoint: "e4", accountId: "kept" },
+      ],
+    });
+    await migrateTenancy(db, logger);
+    const by = (id: string) => store.pushSubscriptions!.find((p) => p.id === id)!.accountId;
+    expect(store.pushSubscriptions).toHaveLength(4);
+    expect(by("p1")).toBe("acme");
+    expect(by("p2")).toBe("default");
+    expect(by("p3")).toBe("default");
+    expect(by("p4")).toBe("kept");
   });
 
   it("promotes the earliest administrator to sysadmin when none exists", async () => {

@@ -133,6 +133,6 @@ describe("UserSettingsTab — TOTP enable flow", () => {
     await flushPromises();
 
     expect(fetchMock).not.toHaveBeenCalled();
-    expect(wrapper.text()).toContain(en.userSettings.password.errors.mismatch);
+    expect(wrapper.text()).toContain(en.validations.passwordMismatch);
   });
 });

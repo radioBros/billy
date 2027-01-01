@@ -3,6 +3,7 @@ import nodemailer from "nodemailer";
 import { loadConfig } from "@billy/config";
 import { assertCapability, type DomainEventEmitter } from "@/platform/service.js";
 import type { Logger } from "@billy/shared";
+import { sanitizeLocalizedHtml } from "@billy/shared/sanitize-html";
 import { DEFAULT_EINVOICING_SETTINGS } from "@billy/einvoice";
 import { decryptField, encryptField } from "@/platform/crypto.js";
 import type { SettingsRepository } from "@/modules/settings/repository.js";
@@ -151,7 +152,11 @@ export class SettingsService {
   }
 
   async updateBranding(ctx: AuthContext, input: BrandingSettingsUpdateInput): Promise<BrandingSettingsDoc> {
-    return (await this.updateSingleton(ctx, "branding", input)) as BrandingSettingsDoc;
+    // Admin HTML fragments are sanitized server-side on save (render re-sanitizes too).
+    const clean: BrandingSettingsUpdateInput = { ...input };
+    if (input.documentHeaderHtml !== undefined) clean.documentHeaderHtml = sanitizeLocalizedHtml(input.documentHeaderHtml);
+    if (input.documentFooterHtml !== undefined) clean.documentFooterHtml = sanitizeLocalizedHtml(input.documentFooterHtml);
+    return (await this.updateSingleton(ctx, "branding", clean)) as BrandingSettingsDoc;
   }
 
   // ── Customization: Localization ────────────────────────────────────────────
@@ -171,7 +176,10 @@ export class SettingsService {
   }
 
   async updateDocuments(ctx: AuthContext, input: DocumentsSettingsUpdateInput): Promise<DocumentsSettingsDoc> {
-    return (await this.updateSingleton(ctx, "documents", input)) as DocumentsSettingsDoc;
+    const clean: DocumentsSettingsUpdateInput = { ...input };
+    if (input.contractHeaderHtml !== undefined) clean.contractHeaderHtml = sanitizeLocalizedHtml(input.contractHeaderHtml);
+    if (input.contractFooterHtml !== undefined) clean.contractFooterHtml = sanitizeLocalizedHtml(input.contractFooterHtml);
+    return (await this.updateSingleton(ctx, "documents", clean)) as DocumentsSettingsDoc;
   }
 
   // ── Customization: Feature toggles / policy ────────────────────────────────

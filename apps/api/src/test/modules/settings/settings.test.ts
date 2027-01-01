@@ -367,6 +367,28 @@ describe("customization groups — get-or-create + canManageSettings gate", () =
   });
 });
 
+describe("document HTML fragments are sanitized on save", () => {
+  const dirty = '<p onclick="x()" style="color:red">Hi</p><script>alert(1)</script>';
+  it("branding header/footer (plain string and per-language map)", async () => {
+    const { svc } = newService();
+    const updated = await svc.updateBranding(ADMIN, {
+      documentHeaderHtml: dirty,
+      documentFooterHtml: { en: dirty, it: '<a href="javascript:x">l</a>' },
+    });
+    expect(updated.data.documentHeaderHtml).toBe('<p style="color:red">Hi</p>');
+    expect(updated.data.documentFooterHtml).toEqual({ en: '<p style="color:red">Hi</p>', it: "<a>l</a>" });
+  });
+
+  it("contract header/footer; untouched fields are not added", async () => {
+    const { svc } = newService();
+    const updated = await svc.updateDocuments(ADMIN, { contractHeaderHtml: dirty, contractFooterHtml: { en: "<script>x</script>ok" } });
+    expect(updated.data.contractHeaderHtml).toBe('<p style="color:red">Hi</p>');
+    expect(updated.data.contractFooterHtml).toEqual({ en: "ok" });
+    const other = await svc.updateBranding(ADMIN, { appName: "Acme" });
+    expect(other.data.documentHeaderHtml ?? null).toBeNull();
+  });
+});
+
 // ── Customization: SMTP password write-only + field-encrypted (CUST-2) ───────
 
 describe("email settings — SMTP password is write-only and field-encrypted", () => {

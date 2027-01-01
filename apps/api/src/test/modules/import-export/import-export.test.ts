@@ -33,6 +33,12 @@ const member = (over: Partial<Capabilities> = {}): AuthContext => ({
 // ── toCsv — RFC-4180 quoting/escaping ────────────────────────────────────────
 
 describe("toCsv (RFC-4180)", () => {
+  it("neutralizes CSV formula injection with a leading single quote", () => {
+    const csv = toCsv([{ a: "=1+1", b: "+1", c: "-1", d: "@SUM(A1)", e: "\tx", f: "safe", g: "=a,b" }]);
+    const row = csv.split("\r\n")[1]!;
+    expect(row).toBe("'=1+1,'+1,'-1,'@SUM(A1),'\tx,safe,\"'=a,b\"");
+  });
+
   it("quotes fields containing commas, quotes, and newlines; escapes quotes by doubling", () => {
     const csv = toCsv([{ a: "plain", b: "has,comma", c: 'he said "hi"', d: "line1\nline2" }]);
     const [header, row] = csv.split("\r\n");

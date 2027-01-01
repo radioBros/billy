@@ -32,15 +32,21 @@ services:
   # (modern Docker Engine rejects Traefik's default old client version) and removes
   # socket exposure. The prod overlay adds the :443 entrypoint + Let's Encrypt.
   proxy:
-    image: traefik:v3.5
+    image: traefik:v3.7.23
     restart: unless-stopped
+    # Non-root with no capabilities: it listens on high ports inside the
+    # container (8000/8443) and the host publishes them. data/proxy (acme.json)
+    # must be owned by 65532 (scripts/setup.sh does it).
+    user: "65532:65532"
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
     command:
       - "--providers.file.filename=/etc/traefik/dynamic.yml"
       - "--providers.file.watch=true"
-      - "--entrypoints.web.address=:80"
+      - "--entrypoints.web.address=:8000"
     networks: [edge]
     ports:
-      - "${PROXY_HTTP_PORT:-3480}:80"
+      - "${PROXY_HTTP_PORT:-3480}:8000"
     volumes:
       - ./data/proxy:/data
       - ./deploy/traefik/dynamic.yml:/etc/traefik/dynamic.yml:ro
@@ -50,7 +56,11 @@ services:
 
   # ── Web — nginx serving the locally-built SPA/PWA (no app code in image) ─────
   web:
-    image: nginx:1.27-alpine
+    # Stock nginx made unprivileged (uid 101, port 8080); see apps/web/Dockerfile.
+    build:
+      context: apps/web
+      dockerfile: Dockerfile
+    image: billy-web-runtime:local
     restart: unless-stopped
     networks: [edge]
     volumes:
@@ -62,7 +72,7 @@ services:
       - "traefik.http.routers.web.rule=PathPrefix(`/`)"
       - "traefik.http.routers.web.entrypoints=web"
       - "traefik.http.routers.web.priority=1"
-      - "traefik.http.services.web.loadbalancer.server.port=80"
+      - "traefik.http.services.web.loadbalancer.server.port=8080"
     depends_on:
       api: { condition: service_healthy }
 
@@ -87,8 +97,9 @@ services:
       PORT: 3000
       MONGO_URI: mongodb://mongodb:27017/billy
       REDIS_URL: redis://redis:6379
-      MINIO_ENDPOINT: minio
-      MINIO_PORT: 9000
+      MINIO_ENDPOINT: garage
+      MINIO_PORT: 3900
+      MINIO_REGION: garage
       # Durable rotating file logs land here (bind-mounted to ./data/logs on the
       # host, like ./data/mongodb etc.) so they survive container restarts.
       LOG_DIR: /app/logs
@@ -115,9 +126,9 @@ services:
     depends_on:
       mongodb: { condition: service_healthy }
       redis: { condition: service_healthy }
-      # The API self-provisions the files bucket on boot (ensureBucket), so it only
-      # needs MinIO reachable — no init container.
-      minio: { condition: service_healthy }
+      # Object storage (Garage). Its bucket + app key are provisioned once by
+      # scripts/storage/garage-init.sh; the API only checks the bucket on boot.
+      garage: { condition: service_healthy }
 
   # ── Worker — BullMQ consumers; node + Chromium (PDF render) ──────────────────
   worker:
@@ -137,8 +148,9 @@ services:
       APP_ENV: ${APP_ENV:-production}
       MONGO_URI: mongodb://mongodb:27017/billy
       REDIS_URL: redis://redis:6379
-      MINIO_ENDPOINT: minio
-      MINIO_PORT: 9000
+      MINIO_ENDPOINT: garage
+      MINIO_PORT: 3900
+      MINIO_REGION: garage
       # Durable rotating file logs (see the api service note); worker writes
       # worker.YYYY-MM-DD.n.log into the same shared, bind-mounted dir.
       LOG_DIR: /app/logs
@@ -153,7 +165,7 @@ services:
     depends_on:
       mongodb: { condition: service_healthy }
       redis: { condition: service_healthy }
-      minio: { condition: service_healthy }
+      garage: { condition: service_healthy }
 
   # ── Scheduler — optional dedicated repeatable-job runner (scale profile) ─────
   # By default repeatable jobs run INSIDE the worker; enable this only under load
@@ -181,7 +193,7 @@ services:
 
   # ── Datastores (bind-mounted to ./data for inspection + backup) ──────────────
   mongodb:
-    image: mongo:7
+    image: mongo:7.0.50
     restart: unless-stopped
     networks: [internal]
     volumes:
@@ -193,7 +205,7 @@ services:
       retries: 5
 
   redis:
-    image: redis:7
+    image: redis:7.4.12
     restart: unless-stopped
     command: ["redis-server", "--appendonly", "yes"]
     networks: [internal]
@@ -205,21 +217,23 @@ services:
       timeout: 5s
       retries: 5
 
-  minio:
-    image: minio/minio
+  # S3-compatible object storage. Internal network only: browsers never reach
+  # it (every file streams through the API). Runs as uid 1000, not root.
+  garage:
+    image: dxflrs/garage:v2.6.0
     restart: unless-stopped
-    command: ["server", "/data", "--console-address", ":9001"]
+    user: "1000:1000"
     environment:
-      MINIO_ROOT_USER: ${MINIO_ROOT_USER:-billy-admin}
-      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:-change-me-in-env}
+      # 32-byte hex RPC secret. Dev default only; prod requires its own (.env).
+      GARAGE_RPC_SECRET: ${GARAGE_RPC_SECRET:-6465762d6f6e6c792d6761726167652d7270632d7365637265742d3030303031}
     networks: [internal]
     volumes:
-      - ./data/minio:/data
+      - ./deploy/garage/garage.toml:/etc/garage.toml:ro
+      - ./data/garage/meta:/var/lib/garage/meta
+      - ./data/garage/data:/var/lib/garage/data
     healthcheck:
-      test: ["CMD", "mc", "ready", "local"]
+      # The image has no shell: the CLI answering proves the node is up.
+      test: ["CMD", "/garage", "status"]
       interval: 10s
       timeout: 5s
       retries: 5
-  # NOTE: no `minio-init` service — the API self-provisions the `billy-files`
-  # bucket (private) on boot via minio.ensureBucket(). A fresh install needs no
-  # init container and no manual `mc mb`.

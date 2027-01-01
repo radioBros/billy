@@ -60,3 +60,42 @@ describe("loadConfig — core behavior", () => {
     expect(cfg.METRICS_ENABLED).toBe(false);
   });
 });
+
+describe("loadConfig — production refuses placeholder secrets", () => {
+  const STRONG: NodeJS.ProcessEnv = {
+    APP_ENV: "production",
+    SESSION_SECRET: "a".repeat(20) + "Session9",
+    JWT_SECRET: "b".repeat(20) + "Jwt9",
+    DATA_ENCRYPTION_KEY: "c".repeat(40),
+    MINIO_ACCESS_KEY: "GK0123456789abcdef01234567",
+    MINIO_SECRET_KEY: "d".repeat(64),
+    REDIS_URL: "redis://:s3cretRedisPassw0rd@redis:6379",
+    MONGO_URI: "mongodb://billy:s3cretMongoPassw0rd@mongodb:27017/billy?authSource=billy",
+  };
+
+  it("boots with real credentials", () => {
+    expect(loadConfig(STRONG).isProd).toBe(true);
+  });
+
+  it("names every placeholder or credential-less value", () => {
+    expect(() =>
+      loadConfig({
+        ...STRONG,
+        MINIO_ACCESS_KEY: "billy-admin",
+        MINIO_SECRET_KEY: "change-me-in-env",
+        REDIS_URL: "redis://:change-me-in-env@redis:6379",
+        MONGO_URI: "mongodb://mongodb:27017/billy",
+        SESSION_SECRET: "dev-session-secret-change-me",
+      }),
+    ).toThrow(/MINIO_ACCESS_KEY[\s\S]*MINIO_SECRET_KEY[\s\S]*REDIS_URL[\s\S]*MONGO_URI/u);
+  });
+
+  it("development keeps its defaults, and a blank key means the dev key", () => {
+    expect(() => loadConfig({ APP_ENV: "development" })).not.toThrow();
+    expect(loadConfig({ APP_ENV: "development", MINIO_ACCESS_KEY: "", MINIO_SECRET_KEY: "" }).MINIO_ACCESS_KEY).toBe("GK000000000000000000000001");
+  });
+
+  it("refuses the built-in dev storage key in production", () => {
+    expect(() => loadConfig({ ...STRONG, MINIO_ACCESS_KEY: "GK000000000000000000000001" })).toThrow(/MINIO_ACCESS_KEY/u);
+  });
+});

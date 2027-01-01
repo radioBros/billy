@@ -52,6 +52,8 @@ export interface Project extends BaseDoc {
  * with the canonical type when available.
  */
 export interface Principal extends AuthContext {
+  /** The user id as the API sends it (`/auth/me`, login). */
+  id?: string;
   displayName?: string;
   email?: string;
   /** True when the user must change their password before using the app. */

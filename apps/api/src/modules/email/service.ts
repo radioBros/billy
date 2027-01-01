@@ -79,6 +79,17 @@ export interface SendInput {
   idempotencyParts?: readonly string[];
 }
 
+/**
+ * Templates whose body carries a live credential (reset/verify link or code): the
+ * job is removed on completion and kept only briefly on failure, so the secret
+ * does not linger in Redis for the default 24h/7d.
+ */
+const SENSITIVE_TEMPLATES: ReadonlySet<EmailTemplate> = new Set([
+  EMAIL_TEMPLATES.passwordReset,
+  EMAIL_TEMPLATES.passwordChanged,
+  EMAIL_TEMPLATES.emailVerification,
+]);
+
 const esc = (value: unknown): string => {
   return String(value ?? "")
     .replace(/&/g, "&amp;")
@@ -171,6 +182,16 @@ export class EmailService {
           text: t.textBody({ link, expiry }),
         };
       }
+      case EMAIL_TEMPLATES.passwordChanged: {
+        const link = str(data, "resetUrl");
+        const t = EMAIL_I18N[EMAIL_TEMPLATES.passwordChanged][loc];
+        return {
+          to,
+          subject: t.subject({ link }),
+          html: htmlShell(t.htmlBody({ link: esc(link) })),
+          text: t.textBody({ link }),
+        };
+      }
       case EMAIL_TEMPLATES.emailVerification: {
         const link = str(data, "verifyUrl");
         const code = str(data, "code");
@@ -238,6 +259,9 @@ export class EmailService {
     };
     const jobId = await this.#queue.enqueue("email", payload, {
       ...(input.idempotencyParts ? { idempotencyParts: input.idempotencyParts } : {}),
+      ...(SENSITIVE_TEMPLATES.has(input.template)
+        ? { jobOptions: { removeOnComplete: true, removeOnFail: { age: 3600 } } }
+        : {}),
     });
     // No PII/secret in logs — only the routing metadata.
     this.#logger.info(

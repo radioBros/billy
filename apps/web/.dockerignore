@@ -1,0 +1,3 @@
+# The web runtime image holds no app code (everything is bind-mounted); send nothing.
+*
+!Dockerfile

@@ -200,6 +200,8 @@
     "editTitle": "Editar factura",
     "detailTitle": "Factura",
     "create": "Crear factura",
+    "saveDraft": "Guardar como borrador",
+    "draftSaved": "Borrador guardado. Puedes completarlo y enviarlo más tarde.",
     "empty": "No se encontraron facturas",
     "draftUnnumbered": "Borrador (sin numerar)",
     "allStatuses": "Todos los estados",
@@ -1233,7 +1235,9 @@
       "twoFactorRequired": "Se requiere autenticación de dos factores.",
       "challengeExpired": "Esta solicitud de inicio de sesión caducó. Inicia sesión de nuevo.",
       "generic": "Error al iniciar sesión. Inténtalo de nuevo."
-    }
+    },
+    "forgotPassword": "¿Olvidaste tu contraseña?",
+    "passwordResetDone": "Tu contraseña se ha cambiado. Inicia sesión con la nueva contraseña."
   },
   "userSettings": {
     "mustChangePasswordNotice": "Debes cambiar tu contraseña antes de continuar.",
@@ -1243,11 +1247,11 @@
       "current": "Contraseña actual",
       "new": "Nueva contraseña",
       "confirm": "Confirmar nueva contraseña",
-      "minHint": "Al menos 8 caracteres.",
+      "minHint": "Al menos 12 caracteres.",
       "save": "Cambiar contraseña",
       "saved": "Contraseña cambiada.",
       "errors": {
-        "tooShort": "La nueva contraseña debe tener al menos 8 caracteres.",
+        "tooShort": "La nueva contraseña debe tener al menos 12 caracteres.",
         "mismatch": "Las nuevas contraseñas no coinciden.",
         "wrongCurrent": "Tu contraseña actual es incorrecta.",
         "generic": "No se pudo cambiar tu contraseña."
@@ -1317,7 +1321,7 @@
       "displayName": "Nombre visible",
       "role": "Rol",
       "password": "Contraseña inicial",
-      "passwordHint": "Al menos 8 caracteres.",
+      "passwordHint": "Al menos 12 caracteres.",
       "status": "Estado",
       "capabilities": "Permisos"
     },
@@ -1333,7 +1337,7 @@
       "title": "Restablecer contraseña",
       "hint": "Establece una nueva contraseña para {name}. Podrá cambiarla tras iniciar sesión.",
       "newPassword": "Nueva contraseña",
-      "tooShort": "La contraseña debe tener al menos 8 caracteres.",
+      "tooShort": "La contraseña debe tener al menos 12 caracteres.",
       "done": "Contraseña restablecida."
     },
     "delete": {
@@ -1347,6 +1351,13 @@
       "lastAdmin": "No puedes eliminar al último administrador.",
       "capabilityDenied": "No puedes conceder permisos que no tienes.",
       "generic": "No se pudo guardar el usuario."
+    },
+    "twoFactorReset": {
+      "action": "Restablecer verificación en dos pasos",
+      "title": "Restablecer la verificación en dos pasos",
+      "message": "¿Desactivar la verificación en dos pasos de {name}? Hazlo solo tras confirmar su identidad (p. ej. perdió el teléfono y los códigos). Se cerrarán todas sus sesiones y podrá configurarla de nuevo al entrar.",
+      "confirm": "Restablecer 2FA",
+      "done": "Verificación en dos pasos restablecida."
     }
   },
   "pwa": {
@@ -1361,6 +1372,7 @@
   },
   "validations": {
     "requiredField": "Este campo es obligatorio",
+    "tooManyRecipients": "Demasiados destinatarios (máximo 10 entre Para, Cc y Cco)",
     "invalidValue": "Valor no valido",
     "onlyNumbersAllowed": "Solo se permiten numeros",
     "insertValidEmail": "Introduce un correo electronico valido",
@@ -1394,7 +1406,15 @@
     "intBetween": "Introduce un número entero entre {min} y {max}",
     "amountPositive": "Introduce un importe mayor que 0",
     "slugInvalid": "2–48 letras minúsculas, dígitos o guiones (sin guion al principio ni al final)",
-    "passwordMinLength": "La contraseña debe tener al menos {min} caracteres"
+    "passwordMinLength": "La contraseña debe tener al menos {min} caracteres",
+    "passwordTooShort": "Usa al menos 12 caracteres",
+    "passwordTooLong": "Usa como máximo 200 caracteres",
+    "passwordCommon": "Esta contraseña es demasiado común — elige otra",
+    "passwordContainsEmail": "La contraseña no debe contener tu dirección de correo",
+    "passwordRepetitive": "La contraseña es demasiado repetitiva",
+    "passwordSameAsCurrent": "La nueva contraseña debe ser distinta de la actual",
+    "passwordMismatch": "Las contraseñas no coinciden",
+    "codeSixDigits": "Introduce el código de 6 dígitos"
   },
   "accounts": {
     "title": "Cuentas",
@@ -1587,7 +1607,9 @@
       "UNAUTHENTICATED": "No has iniciado sesión — inicia sesión de nuevo",
       "UNSUPPORTED_FILE_TYPE": "Este tipo de archivo no es compatible",
       "VALIDATION_FAILED": "Algunos campos no son válidos",
-      "VERSION_CONFLICT": "Otra persona modificó este registro — recarga la página y vuelve a intentarlo"
+      "VERSION_CONFLICT": "Otra persona modificó este registro — recarga la página y vuelve a intentarlo",
+      "PASSWORD_CHANGE_REQUIRED": "Debes cambiar tu contraseña antes de continuar",
+      "RESET_TOKEN_INVALID": "Este enlace no es válido o ha caducado"
     }
   },
   "einvoicing": {
@@ -2226,5 +2248,26 @@
       "last30d": "Últimos 30 días",
       "custom": "Personalizado"
     }
+  },
+  "passwordReset": {
+    "forgotTitle": "Restablece tu contraseña",
+    "forgotIntro": "Introduce la dirección de correo de tu cuenta. Si existe, te enviaremos un enlace para elegir una nueva contraseña.",
+    "sendLink": "Enviar enlace",
+    "sentTitle": "Revisa tu correo",
+    "sentBody": "Si existe una cuenta para {email}, el enlace está en camino. Caduca en 30 minutos — revisa la carpeta de spam si no lo ves.",
+    "backToLogin": "Volver a iniciar sesión",
+    "resetTitle": "Elige una nueva contraseña",
+    "resetIntro": "Define una nueva contraseña para {email}.",
+    "newPassword": "Nueva contraseña",
+    "confirmPassword": "Confirma la nueva contraseña",
+    "policyHint": "Al menos 12 caracteres. Unas cuantas palabras sin relación forman una contraseña fuerte y fácil de recordar.",
+    "twoFactorHint": "Tu cuenta usa autenticación en dos pasos. Introduce el código de 6 dígitos de tu app de autenticación o un código de respaldo.",
+    "submit": "Guardar nueva contraseña",
+    "invalidTitle": "Este enlace no es válido o ha caducado",
+    "invalidBody": "Los enlaces funcionan una sola vez y caducan a los 30 minutos. Solicita uno nuevo.",
+    "requestNew": "Solicitar un nuevo enlace",
+    "lostTwoFactor": "¿Perdiste tu app de autenticación y los códigos de respaldo? Pide a un administrador que restablezca tu autenticación en dos pasos.",
+    "invalidCode": "El código es incorrecto o ya se ha usado.",
+    "genericError": "Algo salió mal. Inténtalo de nuevo."
   }
 }

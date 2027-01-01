@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { docLabels, taxIdLabel } from "@billy/shared/doc-labels";
 /**
  * Client create/edit form. One component serves both routes: with an `:id`
  * route param it loads + PATCHes; without, it POSTs a new client. Validation
@@ -102,6 +103,12 @@ const addrCity = ref("");
 const addrRegion = ref("");
 const addrPostalCode = ref("");
 const addrCountry = ref("");
+// The tax-ID field is named after the country's own number (ABN in Australia, …);
+// countries with a plain VAT number keep the translated "VAT number" label.
+const vatNumberLabel = computed(() => {
+  const countryLabel = taxIdLabel(addrCountry.value, docLabels("en"));
+  return countryLabel === docLabels("en").vat ? t("clients.fields.vatNumber") : countryLabel;
+});
 
 /** Fill every address field from an autocomplete-resolved address (incl. the
  *  civic/house number, appended to line1 by the component). */
@@ -420,7 +427,7 @@ onMounted(() => {
       <v-col cols="12" md="6">
         <v-text-field
           v-model="vatNumber"
-          :label="t('clients.fields.vatNumber')"
+          :label="vatNumberLabel"
           :error-messages="fieldErrors.vatNumber"
           density="comfortable"
         />

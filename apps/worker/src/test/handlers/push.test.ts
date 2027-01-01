@@ -24,6 +24,7 @@ vi.mock("web-push", () => ({
 let notificationDoc: Record<string, unknown> | null = null;
 let subscriptionDocs: Array<Record<string, unknown>> = [];
 const deletedEndpoints: string[] = [];
+const findFilters: unknown[] = [];
 
 const deleteOne = vi.fn(async (filter: { endpoint: string }) => {
   deletedEndpoints.push(filter.endpoint);
@@ -33,13 +34,22 @@ const deleteOne = vi.fn(async (filter: { endpoint: string }) => {
 const makeCollection = (name: string) => {
   return {
     findOne: vi.fn(async () => (name === "notifications" ? notificationDoc : null)),
-    find: vi.fn(() => ({ toArray: async () => subscriptionDocs })),
+    find: vi.fn((filter: unknown) => {
+      findFilters.push(filter);
+      return { toArray: async () => subscriptionDocs };
+    }),
     deleteOne,
   };
 };
 
 vi.mock("mongodb", () => {
   class MongoClient {
+    connect() {
+      return Promise.resolve(this);
+    }
+    close() {
+      return Promise.resolve();
+    }
     db() {
       return { collection: (name: string) => makeCollection(name) };
     }
@@ -82,6 +92,7 @@ beforeEach(() => {
   sendNotification.mockReset();
   deleteOne.mockClear();
   deletedEndpoints.length = 0;
+  findFilters.length = 0;
   notificationDoc = null;
   subscriptionDocs = [];
 });
@@ -133,6 +144,14 @@ describe("pushHandler — web push fan-out", () => {
     });
     expect(result).toEqual({ sent: 2, pruned: 0, total: 2 });
     expect(deleteOne).not.toHaveBeenCalled();
+  });
+
+  it("only loads subscriptions of the job's user AND account", async () => {
+    setVapidEnv();
+    subscriptionDocs = [];
+    const pushHandler = await loadHandler();
+    await pushHandler(JOB, stubCtx());
+    expect(findFilters).toContainEqual({ userId: "user_1", accountId: "biz_1" });
   });
 
   it("PRUNES a subscription on a 410 (Gone) and keeps sending to the rest", async () => {

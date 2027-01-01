@@ -3,7 +3,7 @@ import type { Context } from "koa";
 import { z } from "zod";
 import QRCode from "qrcode";
 import { errors } from "@billy/shared";
-import { NonEmptyString } from "@billy/validation";
+import { Email, NonEmptyString } from "@billy/validation";
 import { validate } from "@/platform/validate.js";
 import { respondOk } from "@/platform/serializer.js";
 import type { AppState } from "@/app.js";
@@ -15,9 +15,24 @@ import type { AuthService } from "@/modules/auth/auth-service.js";
 const ChangePasswordSchema = z.object({
   currentPassword: NonEmptyString,
   newPassword: PasswordPolicy,
+  locale: z.enum(["en", "es", "it", "fr", "ru", "pt", "de"]).optional().catch(undefined),
 });
 
 const CodeSchema = z.object({ code: NonEmptyString });
+
+/** UI language of the requester → language of the auth email. Unknown → en. */
+const MailLocale = z.enum(["en", "es", "it", "fr", "ru", "pt", "de"]).optional().catch(undefined);
+
+const ResetRequestSchema = z.object({ email: Email, locale: MailLocale });
+const ResetInspectSchema = z.object({ token: NonEmptyString.max(200) });
+const ResetConfirmSchema = z.object({
+  token: NonEmptyString.max(200),
+  // Policy (length, deny-list, not the email) is enforced in the service so the
+  // error carries a precise reason; here only a sane upper bound.
+  newPassword: NonEmptyString.max(200),
+  code: z.string().trim().max(64).optional(),
+  locale: MailLocale,
+});
 
 const VerifyTwoFactorSchema = z.object({
   pendingToken: NonEmptyString,
@@ -96,8 +111,36 @@ export const createAuthRouter = (deps: { authService: AuthService; isProd: boole
   // POST /change-password (self-service). Verifies the current password, applies
   // the new one, clears mustChangePassword, and revokes all OTHER sessions.
   r.post("/change-password", requireAuth, async (ctx) => {
-    const { currentPassword, newPassword } = validate(ChangePasswordSchema, ctx.request.body);
-    await deps.authService.changePassword(ctx.state.authContext!.userId, currentPassword, newPassword);
+    const { currentPassword, newPassword, locale } = validate(ChangePasswordSchema, ctx.request.body);
+    await deps.authService.changePassword(ctx.state.authContext!.userId, currentPassword, newPassword, {
+      currentSessionId: ctx.state.sessionId,
+      locale,
+    });
+    respondOk(ctx, { ok: true });
+  });
+
+  // ── Self-service password reset (public) ────────────────────────────────────
+
+  // POST /password-reset/request { email, locale? } — ALWAYS 200 { ok:true },
+  // whether or not the address has an account (no enumeration). Rate limited.
+  r.post("/password-reset/request", async (ctx) => {
+    const { email, locale } = validate(ResetRequestSchema, ctx.request.body);
+    await deps.authService.requestPasswordReset(email, ctx.ip, ctx.get("user-agent"), locale);
+    respondOk(ctx, { ok: true });
+  });
+
+  // POST /password-reset/inspect { token } — is the link usable, and does the
+  // form need a 2FA code. (POST so the token never sits in a URL.)
+  r.post("/password-reset/inspect", async (ctx) => {
+    const { token } = validate(ResetInspectSchema, ctx.request.body);
+    respondOk(ctx, await deps.authService.inspectPasswordReset(token, ctx.ip));
+  });
+
+  // POST /password-reset/confirm { token, newPassword, code?, locale? } — set the
+  // new password. Does NOT log in: the user signs in afterwards (with 2FA).
+  r.post("/password-reset/confirm", async (ctx) => {
+    const { token, newPassword, code, locale } = validate(ResetConfirmSchema, ctx.request.body);
+    await deps.authService.completePasswordReset(token, newPassword, code || undefined, ctx.ip, { locale });
     respondOk(ctx, { ok: true });
   });
 

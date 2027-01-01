@@ -1,8 +1,8 @@
 #!/bin/bash
 # Billy — bundle + run the demo seed inside the running stack.
 #
-# Prereqs: the stack is up (at least mongodb, minio, api, worker) — e.g.
-#   docker compose up -d mongodb redis minio minio-init api worker
+# Prereqs: the stack is up (at least mongodb, garage, api, worker) — e.g.
+#   docker compose up -d mongodb redis garage api worker  (+ scripts/storage/garage-init.sh once)
 # Then:
 #   ./scripts/seed/run.sh            # seed the demo data
 #

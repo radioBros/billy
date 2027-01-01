@@ -108,6 +108,39 @@ describe("InvoiceForm create-completion flow", () => {
     wrapper.unmount();
   });
 
+  it("'Save as draft' saves the invoice and opens it, without the next-step dialog", async () => {
+    const posts: string[] = [];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+        const url = typeof input === "string" ? input : input instanceof URL ? input.href : (input as Request).url;
+        if (url.includes("/settings/business")) {
+          return jsonResponse({ data: { bankAccounts: [] }, meta: {}, error: null });
+        }
+        if (init?.method === "POST" && url.endsWith("/v1/invoices")) {
+          posts.push(url);
+          return jsonResponse({ data: { id: "inv_draft", version: 1, status: "draft" }, meta: {}, error: null }, 201);
+        }
+        return jsonResponse({ data: {}, meta: {}, error: null });
+      }),
+    );
+
+    const wrapper = mount(InvoiceForm, { global: { plugins: [vuetify, i18n] }, attachTo: document.body });
+    await flushPromises();
+
+    const btn = wrapper.find('[data-test="invoice-save-draft"]');
+    expect(btn.exists()).toBe(true);
+    expect(btn.text()).toContain(en.invoices.saveDraft);
+    await btn.trigger("click");
+    await flushPromises();
+    await vi.waitFor(() => expect(posts.length).toBe(1));
+    await flushPromises();
+
+    expect(push).toHaveBeenCalledWith({ name: "invoice-detail", params: { id: "inv_draft" } });
+    expect(document.body.querySelector('[data-test="completion-keep-draft"]')).toBeNull();
+    wrapper.unmount();
+  });
+
   it("'Finalize & send' finalizes the draft then opens the send modal", async () => {
     const calls: { url: string; method?: string }[] = [];
     vi.stubGlobal(

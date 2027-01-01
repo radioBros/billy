@@ -235,17 +235,17 @@ export const createQuotesRouter = (deps: {
   // POST /api/v1/quotes/:id/share — mint public token (returned RAW once; stored hashed)
   r.post("/:id/share", async (ctx) => {
     const auth = ctx.state.authContext!;
-    const expectedVersion = resolveVersion(ctx.get("if-match"), bodyVersion(ctx.request.body));
-    const { quote, token } = await service.mintPublicToken(auth, ctx.params.id!, expectedVersion);
+    const expectedVersion = optionalVersion(ctx.get("if-match"), bodyVersion(ctx.request.body));
+    const { quote, token, expiresAt } = await service.mintPublicToken(auth, ctx.params.id!, expectedVersion);
     // Return the raw token (for the share URL) + the quote — the token is NOT on
     // the quote doc (hash-only at rest), so it rides in the envelope once.
-    respondOk(ctx, { publicToken: token, quote: serializeQuote(auth, quote) });
+    respondOk(ctx, { publicToken: token, expiresAt, quote: serializeQuote(auth, quote) });
   });
 
   // DELETE /api/v1/quotes/:id/share — revoke public token
   r.delete("/:id/share", async (ctx) => {
     const auth = ctx.state.authContext!;
-    const expectedVersion = resolveVersion(ctx.get("if-match"), bodyVersion(ctx.request.body));
+    const expectedVersion = optionalVersion(ctx.get("if-match"), bodyVersion(ctx.request.body));
     const revoked = await service.revokePublicToken(auth, ctx.params.id!, expectedVersion);
     respondOk(ctx, serializeQuote(auth, revoked));
   });
@@ -259,6 +259,13 @@ const bodyVersion = (body: unknown): number | undefined => {
     if (typeof v === "number") return v;
   }
   return undefined;
+};
+
+/** Version is optional for share/revoke (the web sends none): undefined → current version. */
+const optionalVersion = (ifMatch: string | undefined, bodyVal: number | undefined): number | undefined => {
+  const hasHeader = !!ifMatch?.trim();
+  if (!hasHeader && bodyVal === undefined) return undefined;
+  return resolveVersion(ifMatch, bodyVal);
 };
 
 const resolveVersion = (ifMatch: string | undefined, bodyVal: number | undefined): number => {

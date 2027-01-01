@@ -77,7 +77,10 @@ export const toCsv = (rows: Record<string, unknown>[]): string => {
 };
 
 const csvField = (value: unknown): string => {
-  const str = csvStringify(value);
+  let str = csvStringify(value);
+  // Neutralize spreadsheet formula injection (CSV injection): a leading = + - @ TAB CR
+  // makes Excel/Sheets evaluate the cell, so prefix it with a single quote.
+  if (/^[=+\-@\t\r]/u.test(str)) str = `'${str}`;
   if (/[",\r\n]/u.test(str)) {
     return `"${str.replace(/"/gu, '""')}"`;
   }

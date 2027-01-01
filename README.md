@@ -25,7 +25,7 @@ hardware, configured from a single `.env`, with **rotating file logs** (see
 [Logs](#logs)) and a **bind-mount / updatable-without-rebuild** Docker deployment.
 
 - **Tech:** Vue 3 + Vuetify 3 (SPA/PWA) · Koa 2 REST + WebSocket · BullMQ worker ·
-  MongoDB · Redis · MinIO · Traefik + nginx.
+  MongoDB · Redis · Garage (S3) · Traefik + nginx.
 - **License:** [AGPL-3.0-or-later](./LICENSE)
 - **Deploy:** one Docker Compose project named `billy`.
 
@@ -36,9 +36,9 @@ hardware, configured from a single `.env`, with **rotating file logs** (see
 | Layer | What | Where |
 | :--- | :--- | :--- |
 | **Frontend** | Vue 3 + Vuetify 3 SPA/PWA. Runtime-configured (`config.js`), i18n, offline shell, notification bell over WebSocket. | `apps/web` → built to `apps/web/dist`, served by nginx |
-| **API** | Koa 2 REST + WebSocket + `/health/*` + `/metrics`. Argon2 auth, MongoDB, Redis, MinIO. | `apps/api` → bundled to `apps/api/dist/index.js` |
+| **API** | Koa 2 REST + WebSocket + `/health/*` + `/metrics`. Argon2 auth, MongoDB, Redis, Garage (S3). | `apps/api` → bundled to `apps/api/dist/index.js` |
 | **Worker** | BullMQ consumers: email, **PDF (Playwright/Chromium)**, notifications, backup, cleanup, recurring. | `apps/worker` → bundled to `apps/worker/dist/index.js` |
-| **Data** | MongoDB (primary), Redis (sessions/queues), MinIO (files/PDFs). | `./data/*` (bind-mounted host dirs) |
+| **Data** | MongoDB (primary), Redis (sessions/queues), Garage (S3-compatible files/PDFs). | `./data/*` (bind-mounted host dirs) |
 | **Edge** | Traefik reverse proxy (TLS, routing). nginx serves the static SPA. | `proxy` + `web` services |
 
 ### The deployment model (important)
@@ -68,7 +68,7 @@ addon is supplied by a read-only bind mount of `apps/api/node_modules`.
 ## Quick start (development)
 
 ```sh
-# 1. Prerequisites: Node >= 26.12.1, pnpm 11, Docker (with Compose v2).
+# 1. Prerequisites: Node >= 26.15.1, pnpm 11, Docker (with Compose v2).
 corepack enable
 
 # 2. Install + configure.
@@ -76,7 +76,8 @@ pnpm install
 cp .env.example .env          # dev defaults boot out of the box
 
 # 3a. Fastest inner loop — API on the host, data stores in Docker:
-docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d mongodb redis minio
+docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d mongodb redis garage
+scripts/storage/garage-init.sh   # once: storage layout, dev key, `billy-files` bucket
 pnpm dev:api                   # tsx watch, hot-reload on :3000
 curl localhost:3000/health/live   # -> {"status":"ok"}
 
@@ -103,11 +104,22 @@ pnpm build                     # → apps/{api,worker}/dist + apps/web/dist
 cp .env.example .env                        # then edit — set EVERY secret to a strong value
 cp deploy/config.js.example deploy/config.js  # then edit APP_URL/API_URL for the public origin
 #   Set at minimum: SESSION_SECRET, JWT_SECRET, DATA_ENCRYPTION_KEY,
-#   MINIO_ROOT_PASSWORD/MINIO_SECRET_KEY, REDIS_PASSWORD, PUBLIC_HOST, ACME_EMAIL.
-#   Generate secrets with:  openssl rand -base64 32
+#   GARAGE_RPC_SECRET, MINIO_ACCESS_KEY/MINIO_SECRET_KEY (Garage key: GK + 24 hex / 64 hex),
+#   MONGO_ROOT_*/MONGO_APP_* (hex passwords), REDIS_PASSWORD, PUBLIC_HOST, ACME_EMAIL.
+#   scripts/setup.sh generates all of them. Production refuses to boot on a placeholder.
 
 # Bring it up (Traefik gets a Let's Encrypt cert for PUBLIC_HOST):
-docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --build
+C="docker compose -f docker-compose.yml -f docker-compose.prod.yml"
+mkdir -p data/garage/meta data/garage/data data/logs && sudo chown -R 1000:1000 data/garage data/logs
+$C up -d --build mongodb garage
+COMPOSE="$C" scripts/storage/mongo-enable-auth.sh   # MongoDB users (mongod runs with --auth)
+COMPOSE="$C" scripts/storage/garage-init.sh         # storage layout, app key, bucket
+$C up -d --build
+
+# Upgrading an install that still has MinIO (./data/minio): after garage-init, run
+#   COMPOSE="$C" scripts/storage/migrate-minio-to-garage.sh
+# It copies every object into Garage and verifies key, size and MD5; ./data/minio is
+# left untouched as a rollback.
 #   (--build builds ONLY the worker's Chromium image; the rest are stock images.)
 ```
 
@@ -124,6 +136,53 @@ docker compose restart api worker            # api/worker pick up the new bundle
 
 Artifacts are versioned in git. `git checkout <ref> -- apps` → `pnpm build` →
 `docker compose restart` — no image rollback.
+
+### Database backups (daily, incremental)
+
+`scripts/backup/db-backup.sh` streams a `mongodump` of the database into a
+[restic](https://restic.net) repository (default `./data/db-backups`, git-ignored).
+Each daily snapshot is a complete, restorable dump, but restic stores only the chunks
+that changed, encrypted with the password in `RESTIC_PASSWORD_FILE`. The script then
+applies the retention (14 daily, 8 weekly, 12 monthly) and checks the repository.
+Stored files (Garage) are not included; `scripts/backup/backup.sh` makes a full backup.
+
+Keep a copy of the restic password somewhere other than the server: without it the
+snapshots cannot be read. The repository lives on the same disk as the database, so
+also copy it off the host from time to time (or point `RESTIC_REPOSITORY` at remote
+storage) to survive a disk loss.
+
+Run it daily with a systemd timer (replace `/path/to/billy`):
+
+```ini
+# /etc/systemd/system/billy-db-backup.service
+[Unit]
+Description=Billy daily MongoDB backup (restic)
+Requires=docker.service
+After=docker.service
+
+[Service]
+Type=oneshot
+WorkingDirectory=/path/to/billy
+Environment=RESTIC_PASSWORD_FILE=/etc/billy/restic.pass
+ExecStart=/path/to/billy/scripts/backup/db-backup.sh
+Nice=10
+
+# /etc/systemd/system/billy-db-backup.timer
+[Unit]
+Description=Daily Billy MongoDB backup
+
+[Timer]
+OnCalendar=*-*-* 03:30:00
+RandomizedDelaySec=15m
+Persistent=true
+
+[Install]
+WantedBy=timers.target
+```
+
+`systemctl enable --now billy-db-backup.timer`; logs: `journalctl -u billy-db-backup`.
+To restore, see the comment at the top of the script (it replaces the database, so
+take a fresh backup first).
 
 ---
 
@@ -163,7 +222,7 @@ bind-mounted + served no-cache — repoint the SPA without rebuilding it.
 ./apps/api/node_modules/    # native @node-rs/argon2 only    (bind-mounted :ro)
 ./apps/worker/dist/         # locally-built worker bundle    (bind-mounted :ro)
 ./apps/web/dist/            # locally-built SPA              (bind-mounted :ro)
-./data/mongodb  ./data/redis  ./data/minio  ./data/proxy  ./data/clamav
+./data/mongodb  ./data/redis  ./data/garage  ./data/proxy  ./data/clamav
 ./data/logs                 # rotating app logs (api-*.log, worker-*.log)  — see "Logs"
 ```
 
@@ -248,27 +307,27 @@ _(These are demo credentials in a demo DB. `pnpm seed` refuses to run when
 | **Health — liveness** | api `/health/live` | `{"status":"ok"}`. Also `/health/ready` (all deps, 503 if any down) and `/health/dependencies` (per-dep detail). Not routed publicly. |
 | **Metrics (Prometheus)** | api `:3000/metrics` — **internal only** | Deliberately **not** routed through the proxy. Scrape it on the internal network. |
 | **Mailpit (dev email UI)** | http://localhost:3488 or http://localhost:3480/mailpit | Captures all outbound email in dev — nothing is really sent. Dev overlay only. |
-| **MinIO console (dev)** | http://localhost:3485 | Object-storage admin UI. Dev overlay only; login = MinIO root creds below. |
+| **Garage admin API (dev)** | http://localhost:3485/health | Object-storage health. Manage with `docker compose exec garage /garage …` (no web console). |
 
 ### 🔌 Ports (all host-published ports live in 3480–3490)
 
 | Service | Internal (container) | Host-published | When |
 | :--- | :--- | :--- | :--- |
-| **proxy** (Traefik) | 80 (+443 prod) | **3480** (`PROXY_HTTP_PORT`) → 80; prod also **3481** (`PROXY_HTTPS_PORT`) → 443 | always |
-| **web** (nginx) | 80 | — (via proxy only) | always (skip when using `pnpm dev`) |
+| **proxy** (Traefik, non-root uid 65532) | 8000 (+8443 prod) | **3480** (`PROXY_HTTP_PORT`) → 8000; prod also **3481** (`PROXY_HTTPS_PORT`) → 8443 | always |
+| **web** (nginx) | 8080 | — (via proxy only) | always (skip when using `pnpm dev`) |
 | **web via `pnpm dev`** (Vite) | 3489 | **3489** | dev workflow |
 | **api** (Koa) | 3000 | **3483** (dev overlay only) | always |
 | **worker** | — (no listener) | — | always |
 | **mongodb** | 27017 | **3487** (dev overlay only) | always |
 | **redis** | 6379 | **3486** (dev overlay only) | always |
-| **minio** (S3 API) | 9000 | **3484** (dev overlay only) | always |
-| **minio** (console) | 9001 | **3485** (dev overlay only) | always |
+| **garage** (S3 API) | 3900 | **3484** (dev overlay only) | always |
+| **garage** (admin API) | 3903 | **3485** (dev overlay only) | always |
 | **mailpit** | 1025 (SMTP), 8025 (UI) | **3488** (UI) | **dev only** |
 | **clamav** | 3310 | — | **prod only** (`CLAMAV_ENABLED`) |
 
 Dev host bindings are all on `127.0.0.1` (localhost only), for host tooling.
 In **base/prod**, data-store ports are **not** published at all — only the proxy
-is reachable from outside; `api`/`worker`/`mongodb`/`redis`/`minio`/`clamav` live
+is reachable from outside; `api`/`worker`/`mongodb`/`redis`/`garage`/`clamav` live
 on the private `internal` Docker network. **On a real public host,** set
 `PROXY_HTTP_PORT=80` + `PROXY_HTTPS_PORT=443` in `.env` (Let's Encrypt needs the
 standard ports), or forward 80/443 → 3480/3481 at your edge.
@@ -277,19 +336,19 @@ standard ports), or forward 80/443 → 3480/3481 at your edge.
 
 | Service | Image | Role | Default credentials (dev) |
 | :--- | :--- | :--- | :--- |
-| **proxy** | `traefik:v3.1` | Sole public entry; routes `/`→web, `/api`+`/public`+`/socket.io`→api; TLS in prod (Let's Encrypt). No dashboard exposed. | — |
-| **web** | `nginx:1.27-alpine` | Serves the built Vue SPA/PWA + runtime `config.js`. No app code baked in (bind-mounts `apps/web/dist`). | — |
-| **api** | `node:26.12.1-slim` (+ argon2) | REST + WebSocket + health + metrics. Runs the bundled `apps/api/dist`. **Self-provisions the MinIO bucket on boot.** | — (app users only) |
-| **worker** | `node:26.12.1-bookworm` (+ Playwright/Chromium) | BullMQ consumers: email, **PDF render**, notifications, backup, cleanup, recurring. | — |
+| **proxy** | `traefik:v3.7.23` | Sole public entry; routes `/`→web, `/api`+`/public`+`/socket.io`→api; TLS in prod (Let's Encrypt). No dashboard exposed. | — |
+| **web** | `nginx:1.30.9-alpine` (made unprivileged, `apps/web/Dockerfile`) | Serves the built Vue SPA/PWA + runtime `config.js`. No app code baked in (bind-mounts `apps/web/dist`). Runs as uid 101 on port 8080. | — |
+| **api** | `node:26.15.1-slim` (+ argon2) | REST + WebSocket + health + metrics. Runs the bundled `apps/api/dist`. Checks its storage bucket on boot. Runs as uid 1000. | — (app users only) |
+| **worker** | `node:26.15.1-bookworm` (+ Playwright/Chromium) | BullMQ consumers: email, **PDF render**, notifications, backup, cleanup, recurring. | — |
 | **scheduler** | same as worker | Optional dedicated repeatable-job runner. Off by default; enable with `--profile scale`. | — |
-| **mongodb** | `mongo:7` | Primary datastore (all business data). | no auth in dev; set creds/`MONGO_URI` for prod |
-| **redis** | `redis:7` | Sessions + BullMQ queues + idempotency. | no pass in dev; **prod uses `REDIS_PASSWORD`** |
-| **minio** | `minio/minio` | S3-compatible object storage (attachments, PDFs, backups). Private bucket `billy-files`. | **user** `billy-admin` / **pass** `change-me-in-env` (`MINIO_ROOT_USER` / `MINIO_ROOT_PASSWORD`) |
+| **mongodb** | `mongo:7.0.50` | Primary datastore (all business data). | no auth in dev; **prod runs `--auth`** (`MONGO_APP_*` app user, `MONGO_ROOT_*` operator) |
+| **redis** | `redis:7.4.12` | Sessions + BullMQ queues + idempotency. | no pass in dev; **prod uses `REDIS_PASSWORD`** |
+| **garage** | `dxflrs/garage:v2.6.0` | S3-compatible object storage (attachments, PDFs). Private bucket `billy-files`; replaced MinIO in 1.0.5. Runs as uid 1000. | dev key `GK000000000000000000000001` (set `MINIO_ACCESS_KEY`/`MINIO_SECRET_KEY` for prod) |
 | **mailpit** | `axllent/mailpit` | Dev SMTP sink + web inbox (nothing leaves your machine). | none (open UI on localhost) |
 | **clamav** | `clamav/clamav` | Upload antivirus scanning. Prod; toggle `CLAMAV_ENABLED=false` to omit. | — |
 
 **GUIs available:** the **web app** (`:3480`), **Mailpit inbox** (`:3488`, dev),
-and the **MinIO console** (`:3485`, dev — log in with the MinIO root creds).
+and the **Garage health endpoint** (`:3485/health`, dev).
 Traefik's dashboard is intentionally off. Mongo/Redis have no GUI (use
 `mongosh` / `redis-cli`, or the dev-published ports with your own tool).
 
@@ -305,7 +364,7 @@ Every module gets realistic demo data (idempotent — re-run anytime; prod-gated
 - **Time entries** (billable + non-billable), **1 expense with a receipt file**
 - **1 contract with a document**, branding **logo** + SMTP config
 - **Read + unread notifications** (the bell shows a badge)
-- **Worker-rendered invoice PDFs** stored in MinIO
+- **Worker-rendered invoice PDFs** stored in Garage (S3)
 - Records are backdated so the **dashboard** looks populated
 
 Run it against a running stack: `pnpm seed` (or `bash scripts/seed/run.sh`).
@@ -338,10 +397,10 @@ Full guide (setup, statuses, limits): [docs/integrations/passo.md](./docs/integr
 ## Services topology (short form)
 
 `proxy` (Traefik), `web` (nginx), `api`, `worker`, `scheduler` (opt-in
-`--profile scale`), `mongodb`, `redis`, `minio`, `mailpit` (dev only), `clamav`
+`--profile scale`), `mongodb`, `redis`, `garage`, `mailpit` (dev only), `clamav`
 (prod, toggle `CLAMAV_ENABLED`). Only `proxy` is publicly exposed; datastores +
-worker live on the private `internal` network. With the opt-in `docker-compose.passo.yml`, `api` + `worker` also join the external `billy_passo` network to reach a separate PASSO stack. No `minio-init` — the API creates
-its bucket on boot.
+worker live on the private `internal` network. With the opt-in `docker-compose.passo.yml`, `api` + `worker` also join the external `billy_passo` network to reach a separate PASSO stack. Garage is provisioned once by
+`scripts/storage/garage-init.sh` (idempotent).
 
 ---
 

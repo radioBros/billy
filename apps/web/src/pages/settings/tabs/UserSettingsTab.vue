@@ -17,8 +17,9 @@ import type { TotpSetup } from "@/types/domain";
 import { useFieldErrors } from "@/pages/settings/useFieldErrors";
 import { SNACKBAR_KEY, NOOP_NOTIFY } from "@/pages/settings/snackbar";
 import FormActions from "@/components/FormActions.vue";
+import validations, { passwordMatch } from "@/constants/validations";
 
-const { t } = useI18n();
+const { t, locale } = useI18n();
 const notify = inject(SNACKBAR_KEY, NOOP_NOTIFY);
 const auth = useAuthStore();
 const { fieldErrors, applyError, clear } = useFieldErrors();
@@ -36,33 +37,34 @@ const showNew = ref(false);
 const showConfirm = ref(false);
 const pwSaving = ref(false);
 const pwError = ref<string | null>(null);
+const pwFormRef = ref<{ validate: () => Promise<{ valid: boolean }>; resetValidation?: () => void } | null>(null);
+const confirmRules = [...validations.required.loginPassword, passwordMatch(() => newPassword.value)];
 
 const changePassword = async (): Promise<void> => {
   clear();
   pwError.value = null;
-  if (newPassword.value.length < 8) {
-    pwError.value = t("userSettings.password.errors.tooShort");
-    return;
-  }
-  if (newPassword.value !== confirmPassword.value) {
-    pwError.value = t("userSettings.password.errors.mismatch");
-    return;
-  }
+  if (pwFormRef.value && !(await pwFormRef.value.validate()).valid) return;
   pwSaving.value = true;
   try {
     await api.post<{ ok: true }>("/v1/auth/change-password", {
       currentPassword: currentPassword.value,
       newPassword: newPassword.value,
+      locale: locale.value,
     });
     auth.clearMustChangePassword();
     currentPassword.value = "";
     newPassword.value = "";
     confirmPassword.value = "";
+    pwFormRef.value?.resetValidation?.();
     notify(t("userSettings.password.saved"));
   } catch (err) {
     applyError(err);
     if (err instanceof ApiError && err.code === "INVALID_CREDENTIALS") {
       pwError.value = t("userSettings.password.errors.wrongCurrent");
+    } else if (err instanceof ApiError && err.code === "RATE_LIMITED") {
+      pwError.value = t("login.errors.rateLimited");
+    } else if (err instanceof ApiError && err.code === "VALIDATION_FAILED" && fieldErrors.value.newPassword) {
+      // Shown on the field itself.
     } else {
       pwError.value =
         err instanceof ApiError ? `${t("userSettings.password.errors.generic")}: ${apiErrorReason(err)}` : t("userSettings.password.errors.generic");
@@ -190,9 +192,10 @@ const confirmDisable = async (): Promise<void> => {
         {{ pwError }}
       </v-alert>
 
-      <v-form @submit.prevent="changePassword">
+      <v-form ref="pwFormRef" @submit.prevent="changePassword">
         <v-text-field
           v-model="currentPassword"
+          :rules="validations.required.loginPassword"
           :label="t('userSettings.password.current')"
           :error-messages="fieldErrors.currentPassword"
           :type="showCurrent ? 'text' : 'password'"
@@ -204,6 +207,7 @@ const confirmDisable = async (): Promise<void> => {
         />
         <v-text-field
           v-model="newPassword"
+          :rules="validations.required.passwordPolicy"
           :label="t('userSettings.password.new')"
           :error-messages="fieldErrors.newPassword"
           :hint="t('userSettings.password.minHint')"
@@ -217,6 +221,7 @@ const confirmDisable = async (): Promise<void> => {
         />
         <v-text-field
           v-model="confirmPassword"
+          :rules="confirmRules"
           :label="t('userSettings.password.confirm')"
           :type="showConfirm ? 'text' : 'password'"
           :append-inner-icon="showConfirm ? 'mdi-eye-off' : 'mdi-eye'"

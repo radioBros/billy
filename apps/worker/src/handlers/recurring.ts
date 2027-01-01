@@ -1,5 +1,6 @@
 import { randomBytes } from "node:crypto";
-import { MongoClient, type Db, type Collection } from "mongodb";
+import type { Db, Collection } from "mongodb";
+import { lazyMongo } from "@/mongo-client.js";
 import { Queue, type JobsOptions } from "bullmq";
 import { Redis } from "ioredis";
 import { loadConfig } from "@billy/config";
@@ -66,15 +67,9 @@ const pdfQueue = (): Queue => {
  */
 
 // ── Lazy Mongo (mirrors handlers/email.ts) ────────────────────────────────────
-let cachedClient: MongoClient | null = null;
-const getDb = async (): Promise<Db> => {
-  const cfg = loadConfig();
-  if (!cachedClient) {
-    cachedClient = new MongoClient(cfg.MONGO_URI, { serverSelectionTimeoutMS: 2000 });
-    await cachedClient.connect();
-  }
-  return cachedClient.db();
-};
+// Self-healing: a failed first connect is discarded instead of cached (see mongo-client.ts).
+const mongo = lazyMongo(() => loadConfig().MONGO_URI);
+const getDb = async (): Promise<Db> => (await mongo.get()).db();
 
 /** `YYYY-MM-DD` for "now" in an IANA timezone (falls back to UTC on a bad zone). */
 export const todayIn = (timeZone: string | null | undefined, now: Date = new Date()): string => {
@@ -682,10 +677,15 @@ const resolveCleanExtras = async (
 };
 
 /** Latest clean PDF for a rendered occurrence (mirrors send-document.findCleanPdf). */
-const findCleanOccurrencePdf = async (db: Db, ownerType: "invoice" | "proforma", ownerId: string): Promise<PdfFileDoc | null> => {
+const findCleanOccurrencePdf = async (
+  db: Db,
+  ownerType: "invoice" | "proforma",
+  ownerId: string,
+  accountId: string,
+): Promise<PdfFileDoc | null> => {
   const rows = (await db
     .collection("files")
-    .find({ ownerType, ownerId, contentType: "application/pdf", deletedAt: null } as never, { projection: { _id: 0 } })
+    .find({ ownerType, ownerId, accountId, contentType: "application/pdf", deletedAt: null } as never, { projection: { _id: 0 } })
     .sort({ createdAt: -1 })
     .limit(1)
     .toArray()) as unknown as PdfFileDoc[];
@@ -708,7 +708,7 @@ const sendPendingOccurrence = async (
     ctx.logger.warn({ docId: occ.id }, "auto-send: no recipient — skipping (config requires `to`)");
     return false;
   }
-  const clean = await findCleanOccurrencePdf(db, ownerType, occ.id);
+  const clean = await findCleanOccurrencePdf(db, ownerType, occ.id, occ.accountId);
   if (!clean) {
     // PDF not ready yet — re-enqueue the render and leave pending for the next tick.
     try {

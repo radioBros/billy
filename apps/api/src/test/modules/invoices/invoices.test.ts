@@ -839,6 +839,44 @@ describe("invoice mintPublicToken (public share)", () => {
   });
 });
 
+describe("invoice public link — expiry + revoke", () => {
+  it("a new link carries expiresAt (~90 days) and revoke makes the token behave like an unknown one", async () => {
+    const { svc, events, shareTokens, tokenRows } = newService();
+    const draft = await svc.create(ADMIN, InvoiceCreateSchema.parse(CREATE_INPUT));
+    const { token, expiresAt } = await svc.mintPublicToken(ADMIN, draft.id);
+    const days = (new Date(expiresAt).getTime() - Date.now()) / 86_400_000;
+    expect(days).toBeGreaterThan(89.9);
+    expect(days).toBeLessThan(90.1);
+    expect(tokenRows[0]!.expiresAt).toBe(expiresAt);
+    expect(await shareTokens.resolve(token)).not.toBeNull();
+
+    await svc.revokePublicToken(ADMIN, draft.id);
+    expect(await shareTokens.resolve(token)).toBeNull();
+    expect(events.some((e) => e.name === "invoice.updated" && (e.payload as { shared?: boolean }).shared === false)).toBe(true);
+
+    // Sharing again creates a fresh working token.
+    const again = await svc.mintPublicToken(ADMIN, draft.id);
+    expect(again.token).not.toBe(token);
+    expect(await shareTokens.resolve(again.token)).not.toBeNull();
+  });
+
+  it("revoke is account-scoped: another account gets not-found and the link survives", async () => {
+    const { svc, repo, shareTokens } = newService();
+    const scoped = (c: AuthContext, id: string) => {
+      const d = repo.byId.get(id);
+      return d && (d as unknown as { accountId?: string }).accountId === c.accountId ? d : null;
+    };
+    repo.findById = async (c, id) => scoped(c, id) as Invoice | null;
+    const draft = await svc.create(ADMIN, InvoiceCreateSchema.parse(CREATE_INPUT));
+    repo.byId.set(draft.id, { ...repo.byId.get(draft.id)!, accountId: "default" } as Invoice);
+    const { token } = await svc.mintPublicToken(ADMIN, draft.id);
+
+    const other: AuthContext = { ...ADMIN, accountId: "other" };
+    await expect(svc.revokePublicToken(other, draft.id)).rejects.toMatchObject({ code: "RESOURCE_NOT_FOUND" });
+    expect(await shareTokens.resolve(token)).not.toBeNull();
+  });
+});
+
 // ── Share route (POST /:id/share) — behind requireAuth, returns { publicToken } ─
 
 describe("invoice /share route", () => {

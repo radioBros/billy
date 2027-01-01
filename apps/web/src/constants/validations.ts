@@ -79,9 +79,19 @@ export const isSlug = (v: any): boolean => {
   return s.length >= 2 && s.length <= 48 && SLUG_RE.test(s);
 };
 const slugRule = (v: any): boolean | string => isEmpty(v) || isSlug(v) || t("validations.slugInvalid");
-/** Login password — mirrors the API PasswordPolicy (8–200 chars, untrimmed, no complexity rules). */
-const PASSWORD_MIN = 8;
+/**
+ * New-password policy — mirrors the API (`apps/api/src/modules/auth/password-policy.ts`):
+ * 12–200 chars, no composition rules. The API additionally rejects common
+ * passwords and ones containing the account email (shown via its field error).
+ */
+export const PASSWORD_MIN = 12;
 const PASSWORD_MAX = 200;
+
+/** Confirmation field: must equal the (reactive) password it confirms. */
+export const passwordMatch =
+  (other: () => string) =>
+  (v: any): boolean | string =>
+    v === other() || t("validations.passwordMismatch");
 
 export default {
   names: ["email", "int", "password", "cf", "phone", "url"],
@@ -344,12 +354,16 @@ export default {
           )) ||
         t("validations.insertValidPhone"),
     ],
-    /** A user/admin login password as the API accepts it (8–200 chars). */
+    /** A NEW user/admin password as the API accepts it (12–200 chars). */
     passwordPolicy: [
       (v: any) => (typeof v === "string" && v.length > 0) || t("validations.requiredField"),
       (v: any) => String(v ?? "").length >= PASSWORD_MIN || t("validations.passwordMinLength", { min: PASSWORD_MIN }),
       (v: any) => String(v ?? "").length <= PASSWORD_MAX || t("validations.maxLength", { max: PASSWORD_MAX }),
     ],
+    /** Any non-empty password (sign-in / current password — never the policy). */
+    loginPassword: [(v: any) => (typeof v === "string" && v.length > 0) || t("validations.requiredField")],
+    /** A 6-digit authenticator code. */
+    totpCode: [(v: any) => /^\d{6}$/.test(strOf(v)) || t("validations.codeSixDigits")],
     basicPassword: [
       (v: any) => !!v || t("validations.requiredField"),
       (v: any) => v.length >= 6 || t("validations.basicPasswordFormat"),

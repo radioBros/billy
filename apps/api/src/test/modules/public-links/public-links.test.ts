@@ -241,6 +241,42 @@ describe("PublicLinkService — resolution & enumeration safety", () => {
   });
 });
 
+describe("PublicLinkService — link expiry & revocation", () => {
+  const rowsOf = (db: Db): Doc[] =>
+    (db.collection(SHARE_TOKENS_COLLECTION) as unknown as { docs: Doc[] }).docs;
+
+  it("expired link → RESOURCE_NOT_FOUND, identical to an unknown token", async () => {
+    const store: Store = { quotes: [baseQuote()], invoices: [baseInvoice()], settings: [...BUSINESS] };
+    const { service, invoiceToken, db } = await makeService(store);
+    rowsOf(db)[1]!.expiresAt = new Date(Date.now() - 1000).toISOString();
+    const e1 = await service.getInvoice(invoiceToken).catch((e: AppError) => e);
+    const e2 = await service.getInvoice("nope").catch((e: AppError) => e);
+    expect((e1 as AppError).code).toBe("RESOURCE_NOT_FOUND");
+    expect((e1 as AppError).message).toBe((e2 as AppError).message);
+  });
+
+  it("legacy link without expiresAt still works", async () => {
+    const store: Store = { quotes: [baseQuote()], invoices: [baseInvoice()], settings: [...BUSINESS] };
+    const { service, invoiceToken, db } = await makeService(store);
+    delete rowsOf(db)[1]!.expiresAt;
+    await expect(service.getInvoice(invoiceToken)).resolves.toMatchObject({ documentType: "invoice" });
+  });
+
+  it("a freshly minted link has expiresAt set and works", async () => {
+    const store: Store = { quotes: [baseQuote()], invoices: [baseInvoice()], settings: [...BUSINESS] };
+    const { service, invoiceToken, db } = await makeService(store);
+    expect(typeof rowsOf(db)[1]!.expiresAt).toBe("string");
+    await expect(service.getInvoice(invoiceToken)).resolves.toBeDefined();
+  });
+
+  it("revoked link → RESOURCE_NOT_FOUND", async () => {
+    const store: Store = { quotes: [baseQuote()], invoices: [baseInvoice()], settings: [...BUSINESS] };
+    const { service, invoiceToken, shareTokens } = await makeService(store);
+    await shareTokens.revokeForDocument("invoice", store.invoices[0]!.id);
+    await expect(service.getInvoice(invoiceToken)).rejects.toMatchObject({ code: "RESOURCE_NOT_FOUND" });
+  });
+});
+
 describe("PublicLinkService — minimal projection (allowlist)", () => {
   it("valid quote token → projection with ONLY safe fields", async () => {
     const store: Store = { quotes: [baseQuote()], invoices: [], settings: [...BUSINESS] };

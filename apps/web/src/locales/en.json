@@ -200,6 +200,8 @@
     "editTitle": "Edit invoice",
     "detailTitle": "Invoice",
     "create": "Create invoice",
+    "saveDraft": "Save as draft",
+    "draftSaved": "Draft saved. You can finish and send it later.",
     "empty": "No invoices found",
     "draftUnnumbered": "Draft (unnumbered)",
     "allStatuses": "All statuses",
@@ -1233,7 +1235,9 @@
       "twoFactorRequired": "Two-factor authentication is required.",
       "challengeExpired": "This sign-in request expired. Please sign in again.",
       "generic": "Sign-in failed. Please try again."
-    }
+    },
+    "forgotPassword": "Forgot password?",
+    "passwordResetDone": "Your password has been changed. Sign in with your new password."
   },
   "userSettings": {
     "mustChangePasswordNotice": "You must change your password before continuing.",
@@ -1243,11 +1247,11 @@
       "current": "Current password",
       "new": "New password",
       "confirm": "Confirm new password",
-      "minHint": "At least 8 characters.",
+      "minHint": "At least 12 characters.",
       "save": "Change password",
       "saved": "Password changed.",
       "errors": {
-        "tooShort": "New password must be at least 8 characters.",
+        "tooShort": "New password must be at least 12 characters.",
         "mismatch": "The new passwords do not match.",
         "wrongCurrent": "Your current password is incorrect.",
         "generic": "Could not change your password."
@@ -1317,7 +1321,7 @@
       "displayName": "Display name",
       "role": "Role",
       "password": "Initial password",
-      "passwordHint": "At least 8 characters.",
+      "passwordHint": "At least 12 characters.",
       "status": "Status",
       "capabilities": "Capabilities"
     },
@@ -1333,7 +1337,7 @@
       "title": "Reset password",
       "hint": "Set a new password for {name}. They can change it after signing in.",
       "newPassword": "New password",
-      "tooShort": "Password must be at least 8 characters.",
+      "tooShort": "Password must be at least 12 characters.",
       "done": "Password reset."
     },
     "delete": {
@@ -1347,6 +1351,13 @@
       "lastAdmin": "You cannot remove the last administrator.",
       "capabilityDenied": "You cannot grant capabilities you do not have.",
       "generic": "Could not save the user."
+    },
+    "twoFactorReset": {
+      "action": "Reset two-factor",
+      "title": "Reset two-factor authentication",
+      "message": "Turn off two-factor authentication for {name}? Only do this after confirming their identity (e.g. they lost their phone and backup codes). They will be signed out everywhere and can set up 2FA again after signing in.",
+      "confirm": "Reset 2FA",
+      "done": "Two-factor authentication was reset."
     }
   },
   "pwa": {
@@ -1361,6 +1372,7 @@
   },
   "validations": {
     "requiredField": "This field is required",
+    "tooManyRecipients": "Too many recipients (maximum 10 across To, Cc and Bcc)",
     "invalidValue": "Invalid value",
     "onlyNumbersAllowed": "Only numbers are allowed",
     "insertValidEmail": "Enter a valid email address",
@@ -1394,7 +1406,15 @@
     "intBetween": "Enter a whole number between {min} and {max}",
     "amountPositive": "Enter an amount greater than 0",
     "slugInvalid": "2–48 lowercase letters, digits or hyphens (no hyphen at the start or end)",
-    "passwordMinLength": "Password must be at least {min} characters"
+    "passwordMinLength": "Password must be at least {min} characters",
+    "passwordTooShort": "Use at least 12 characters",
+    "passwordTooLong": "Use at most 200 characters",
+    "passwordCommon": "This password is too common — choose another one",
+    "passwordContainsEmail": "The password must not contain your email address",
+    "passwordRepetitive": "The password is too repetitive",
+    "passwordSameAsCurrent": "The new password must differ from the current one",
+    "passwordMismatch": "The passwords do not match",
+    "codeSixDigits": "Enter the 6-digit code"
   },
   "accounts": {
     "title": "Accounts",
@@ -1587,7 +1607,9 @@
       "UNAUTHENTICATED": "You are not signed in — please log in again",
       "UNSUPPORTED_FILE_TYPE": "This file type is not supported",
       "VALIDATION_FAILED": "Some fields are invalid",
-      "VERSION_CONFLICT": "This record was modified by someone else — reload the page and try again"
+      "VERSION_CONFLICT": "This record was modified by someone else — reload the page and try again",
+      "PASSWORD_CHANGE_REQUIRED": "You must change your password before continuing",
+      "RESET_TOKEN_INVALID": "This reset link is invalid or has expired"
     }
   },
   "einvoicing": {
@@ -2226,5 +2248,26 @@
       "last30d": "Last 30 days",
       "custom": "Custom range"
     }
+  },
+  "passwordReset": {
+    "forgotTitle": "Reset your password",
+    "forgotIntro": "Enter the email address of your account. If it exists, we'll email you a link to choose a new password.",
+    "sendLink": "Send reset link",
+    "sentTitle": "Check your email",
+    "sentBody": "If an account exists for {email}, a reset link is on its way. It expires in 30 minutes — check your spam folder if you don't see it.",
+    "backToLogin": "Back to sign in",
+    "resetTitle": "Choose a new password",
+    "resetIntro": "Set a new password for {email}.",
+    "newPassword": "New password",
+    "confirmPassword": "Confirm new password",
+    "policyHint": "At least 12 characters. A few unrelated words make a strong, memorable password.",
+    "twoFactorHint": "Your account uses two-factor authentication. Enter the 6-digit code from your authenticator app, or a backup code.",
+    "submit": "Set new password",
+    "invalidTitle": "This link is invalid or has expired",
+    "invalidBody": "Reset links work once and expire after 30 minutes. Request a new one.",
+    "requestNew": "Request a new link",
+    "lostTwoFactor": "Lost your authenticator and your backup codes? Ask an administrator to reset your two-factor authentication.",
+    "invalidCode": "That code is incorrect or has already been used.",
+    "genericError": "Something went wrong. Please try again."
   }
 }

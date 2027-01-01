@@ -232,6 +232,7 @@ const onLogout = async (): Promise<void> => {
         <template v-if="canManageSettings">
           <v-divider class="my-2" />
           <v-list-item
+            v-if="isSysadmin"
             to="/ops/logs"
             :title="t('nav.logs')"
           >

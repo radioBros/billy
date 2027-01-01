@@ -59,6 +59,35 @@ export interface RequestUploadResult {
   objectKey: string;
 }
 
+const MAGIC_HEAD_BYTES = 12;
+
+/** Returns an error message when `head` does not match the declared type's signature, else null. */
+const magicMismatch = (contentType: string, head: Buffer): string | null => {
+  const startsWith = (sig: number[], offset = 0): boolean =>
+    head.length >= offset + sig.length && sig.every((b, i) => head[offset + i] === b);
+  let ok: boolean;
+  switch (contentType) {
+    case "image/png":
+      ok = startsWith([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+      break;
+    case "image/jpeg":
+      ok = startsWith([0xff, 0xd8, 0xff]);
+      break;
+    case "image/gif":
+      ok = startsWith([0x47, 0x49, 0x46, 0x38]);
+      break;
+    case "image/webp":
+      ok = startsWith([0x52, 0x49, 0x46, 0x46]) && startsWith([0x57, 0x45, 0x42, 0x50], 8);
+      break;
+    case "application/pdf":
+      ok = startsWith([0x25, 0x50, 0x44, 0x46]);
+      break;
+    default:
+      return null;
+  }
+  return ok ? null : `File content does not match declared type: ${contentType}`;
+};
+
 export class FileService extends BaseService<FileObject> {
   protected override readonly repo: FileObjectRepository;
   private readonly minio: MinioConn;
@@ -191,6 +220,14 @@ export class FileService extends BaseService<FileObject> {
     //    so there's no dangling reference and the logo just falls back to text.
     const maxBytes = this.maxUploadBytes;
     let seen = 0;
+    // Magic-byte sniff on the first bytes only (no whole-file buffering): the declared
+    // type is client-controlled, so png/jpeg/gif/webp/pdf must actually start like one.
+    let head: Buffer = Buffer.alloc(0);
+    let sniffed = false;
+    const sniff = (): string | null => {
+      sniffed = true;
+      return magicMismatch(contentType, head);
+    };
     const capped = body.pipe(
       new Transform({
         transform(chunk: Buffer, _enc, cb) {
@@ -199,7 +236,22 @@ export class FileService extends BaseService<FileObject> {
             cb(new AppError("FILE_TOO_LARGE", `File exceeds max size of ${maxBytes} bytes`));
             return;
           }
+          if (!sniffed) {
+            head = Buffer.concat([head, chunk.subarray(0, MAGIC_HEAD_BYTES)]).subarray(0, MAGIC_HEAD_BYTES);
+            if (head.length >= MAGIC_HEAD_BYTES) {
+              const bad = sniff();
+              if (bad) {
+                cb(new AppError("UNSUPPORTED_FILE_TYPE", bad));
+                return;
+              }
+            }
+          }
           cb(null, chunk);
+        },
+        flush(cb) {
+          // Short file that never reached the sniff length.
+          const bad = sniffed ? null : sniff();
+          cb(bad ? new AppError("UNSUPPORTED_FILE_TYPE", bad) : null);
         },
       }),
     );
@@ -212,7 +264,7 @@ export class FileService extends BaseService<FileObject> {
         "Content-Type": contentType,
       });
     } catch (err) {
-      if (err instanceof AppError && err.code === "FILE_TOO_LARGE") throw err;
+      if (err instanceof AppError && (err.code === "FILE_TOO_LARGE" || err.code === "UNSUPPORTED_FILE_TYPE")) throw err;
       this.logger.error({ err, objectKey: existing.objectKey }, "minio.putObject (stream) failed");
       throw new AppError("STORAGE_UNAVAILABLE", "Object storage unavailable");
     }

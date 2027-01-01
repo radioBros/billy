@@ -1,5 +1,6 @@
 import type { AuthContext } from "@billy/types";
 import type { Db } from "mongodb";
+import { Email } from "@billy/validation";
 import { errors, resolvePlaceholders, type TemplateContext } from "@billy/shared";
 import type { PdfDocumentType, PdfService } from "@/modules/pdf-generation/service.js";
 import { EmailService, type SendInput, type SupportedEmailLocale } from "@/modules/email/service.js";
@@ -96,6 +97,37 @@ export interface SendDocumentDeps {
   docKind: "invoice" | "contract";
 }
 
+/** Max recipients (to + cc + bcc) on one outgoing document email — anti-relay cap. */
+export const MAX_RECIPIENTS = 10;
+
+/**
+ * Strictly validate + normalize every recipient (Email schema, lowercased). Invalid
+ * addresses → `email.invalid` on the offending field; an address repeated within or
+ * across to/cc/bcc is kept once (first list wins: to, then cc, then bcc); more than
+ * {@link MAX_RECIPIENTS} distinct addresses → `recipients.too_many`.
+ */
+export const validateRecipients = (
+  to: string,
+  cc: string[] | undefined,
+  bcc: string[] | undefined,
+): { to: string; cc: string[]; bcc: string[] } => {
+  const seen = new Set<string>();
+  const clean = (field: string, raw: string): string | null => {
+    const parsed = Email.safeParse(raw.trim());
+    if (!parsed.success) throw errors.validation("Invalid recipient address", { [field]: "email.invalid" });
+    if (seen.has(parsed.data)) return null;
+    seen.add(parsed.data);
+    return parsed.data;
+  };
+  const toClean = clean("to", to) as string;
+  const ccClean = (cc ?? []).map((a) => clean("cc", a)).filter((a): a is string => a !== null);
+  const bccClean = (bcc ?? []).map((a) => clean("bcc", a)).filter((a): a is string => a !== null);
+  if (seen.size > MAX_RECIPIENTS) {
+    throw errors.validation(`At most ${MAX_RECIPIENTS} recipients are allowed`, { to: "recipients.too_many" });
+  }
+  return { to: toClean, cc: ccClean, bcc: bccClean };
+};
+
 const businessName = async (db: Db, accountId: string): Promise<string> => {
   const doc = (await db
     .collection<{ key: string; accountId?: string | null; data?: { businessName?: string | null } }>(SETTINGS_COLLECTION)
@@ -116,11 +148,16 @@ const companyEmail = async (db: Db, accountId: string): Promise<string | null> =
   return email && email.trim().length > 0 ? email.trim() : null;
 };
 
-const findCleanPdf = async (db: Db, ownerType: PdfDocumentType, ownerId: string): Promise<CleanPdfFile | null> => {
+const findCleanPdf = async (
+  db: Db,
+  accountId: string,
+  ownerType: PdfDocumentType,
+  ownerId: string,
+): Promise<CleanPdfFile | null> => {
   const rows = (await db
     .collection(FILES_COLLECTION)
     .find(
-      { ownerType, ownerId, contentType: PDF_CONTENT_TYPE, deletedAt: null } as never,
+      { accountId, ownerType, ownerId, contentType: PDF_CONTENT_TYPE, deletedAt: null } as never,
       { projection: { _id: 0 } },
     )
     .sort({ createdAt: -1 })
@@ -328,12 +365,13 @@ export const sendDocument = async (deps: SendDocumentDeps, ctx: AuthContext, doc
   | { status: "pending"; pdfJobId: string; pdfPending: true }
 > => {
   const kind: SendKind = body.kind ?? "invoice";
-  const to = (body.to ?? compose.defaultTo ?? "").trim();
-  if (!to) {
+  const rawTo = (body.to ?? compose.defaultTo ?? "").trim();
+  if (!rawTo) {
     throw errors.validation("No recipient — provide `to` or set the client email", {
       to: "field.required",
     });
   }
+  const { to, cc, bcc: validBcc } = validateRecipients(rawTo, body.cc, body.bcc);
 
   // Return-if-exists-ELSE-render (mirrors pdf-generation/routes.ts): the terminal
   // action (enqueue the email) happens ONLY when a clean PDF already exists. When
@@ -342,7 +380,7 @@ export const sendDocument = async (deps: SendDocumentDeps, ctx: AuthContext, doc
   // once the render lands (the frontend send flow re-invokes /send). This also
   // makes the API-side fileId knowable: the worker generates it at store time, so
   // the ref can only be attached after the render completes.
-  const clean = await findCleanPdf(deps.db, deps.ownerType, docId);
+  const clean = await findCleanPdf(deps.db, ctx.accountId, deps.ownerType, docId);
   if (!clean) {
     const { jobId } = await deps.pdfService.enqueue(ctx, deps.ownerType, docId);
     return { status: "pending", pdfJobId: jobId, pdfPending: true };
@@ -371,7 +409,7 @@ export const sendDocument = async (deps: SendDocumentDeps, ctx: AuthContext, doc
 
   // "Copy to company" → BCC the business's own email. Missing company email is a
   // hard validation error (a silently-dropped copy would betray the user's intent).
-  let bcc = body.bcc ?? [];
+  let bcc = validBcc;
   if (body.copyToCompany) {
     const company = await companyEmail(deps.db, ctx.accountId);
     if (!company) {
@@ -379,7 +417,11 @@ export const sendDocument = async (deps: SendDocumentDeps, ctx: AuthContext, doc
         copyToCompany: "company_email.missing",
       });
     }
-    if (company !== to && !bcc.includes(company)) bcc = [...bcc, company];
+    const company_ = company.toLowerCase();
+    if (company_ !== to && !cc.includes(company_) && !bcc.includes(company_)) bcc = [...bcc, company_];
+    if (1 + cc.length + bcc.length > MAX_RECIPIENTS) {
+      throw errors.validation(`At most ${MAX_RECIPIENTS} recipients are allowed`, { to: "recipients.too_many" });
+    }
   }
 
   // Verbatim subject/body override (edit-for-this-send-only) when the caller
@@ -407,7 +449,7 @@ export const sendDocument = async (deps: SendDocumentDeps, ctx: AuthContext, doc
     template: templateFor(deps.docKind, kind),
     data: templateData,
     accountId: ctx.accountId,
-    ...(body.cc && body.cc.length > 0 ? { cc: body.cc } : {}),
+    ...(cc.length > 0 ? { cc } : {}),
     ...(bcc.length > 0 ? { bcc } : {}),
     ...(body.requestReadReceipt ? { requestReadReceipt: true } : {}),
     ...(attachments.length > 0 ? { attachments } : {}),

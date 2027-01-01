@@ -11,7 +11,7 @@ import { requireAuth } from "@/modules/auth/middleware.js";
 import { FileObjectRepository, FILES_COLLECTION } from "@/modules/files-storage/repository.js";
 import { FileService } from "@/modules/files-storage/service.js";
 import type { FileObject } from "@/modules/files-storage/types.js";
-import { PdfService, type PdfDocumentType } from "@/modules/pdf-generation/service.js";
+import { PdfService, PDF_OWNER_COLLECTIONS, type PdfDocumentType } from "@/modules/pdf-generation/service.js";
 import { renderPreviewHtml, renderDraftPreviewHtml, type DraftPreviewPayload } from "@/modules/pdf-generation/preview.js";
 
 /**
@@ -65,6 +65,13 @@ export const mountPdfGeneration = (deps: PdfGenerationDeps): Router<AppState> =>
   const handle = (ownerType: PdfDocumentType) => async (ctx: Context) => {
     const authCtx = (ctx as unknown as { state: AppState }).state.authContext!;
     const docId = (ctx as unknown as { params: { id?: string } }).params.id!;
+
+    // Tenancy gate: the target document must belong to the caller's account
+    // BEFORE anything is served or enqueued (the worker renders whatever it is told).
+    const owned = await deps.db
+      .collection(PDF_OWNER_COLLECTIONS[ownerType])
+      .findOne({ id: docId, accountId: authCtx.accountId, deletedAt: null } as never, { projection: { _id: 0, id: 1 } });
+    if (!owned) throw errors.notFound(`${ownerType} not found`);
 
     // Look for an already-rendered PDF for this document (most-recent first).
     const { items } = await fileService.list(authCtx, {

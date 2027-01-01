@@ -8,7 +8,7 @@ import type { Config } from "@billy/config";
 import type { AuthContext } from "@billy/types";
 import type { Db } from "mongodb";
 import { registerHealthRoutes, type DependencyProbes } from "@/health.js";
-import { sessionMiddleware } from "@/modules/auth/middleware.js";
+import { sessionMiddleware, enforcePasswordChange } from "@/modules/auth/middleware.js";
 import { createAuthRouter } from "@/modules/auth/routes.js";
 import { createGeoRouter } from "@/modules/geo/routes.js";
 import { createUsersRouter } from "@/modules/auth/user-admin-routes.js";
@@ -25,6 +25,8 @@ export interface AppState {
   requestId: string;
   authContext?: AuthContext;
   principal?: Principal;
+  /** Id of the resolved session (lets change-password keep the caller's own session). */
+  sessionId?: string;
 }
 
 export interface AppDeps {
@@ -91,6 +93,9 @@ export function createApp(deps: AppDeps): Koa<AppState> {
     ctx.set("X-Frame-Options", "DENY");
     ctx.set("Referrer-Policy", "no-referrer");
     ctx.set("X-DNS-Prefetch-Control", "off");
+    ctx.set("Permissions-Policy", "camera=(), microphone=(), geolocation=(), payment=(), usb=()");
+    // API responses carry private data: never cache them in shared/browser caches.
+    if (ctx.path.startsWith("/api/")) ctx.set("Cache-Control", "no-store");
     if (config.isProd) {
       ctx.set("Strict-Transport-Security", "max-age=31536000; includeSubDomains");
     }
@@ -110,7 +115,9 @@ export function createApp(deps: AppDeps): Koa<AppState> {
 
   // (5) Body parser with size limits. File uploads are streamed in the
   //     files module, not parsed here.
-  app.use(bodyParser({ jsonLimit: "1mb", formLimit: "1mb", textLimit: "1mb" }));
+  //     No form-encoded bodies: nothing uses them, and they are what a cross-site
+  //     HTML <form> CSRF would send. (text stays for webhook raw-body signatures.)
+  app.use(bodyParser({ enableTypes: ["json", "text"], jsonLimit: "1mb", textLimit: "1mb" }));
 
   // Public plane (no auth, no session, no CSRF) — tokenized read-only surface.
   // Mounted BEFORE session resolution so /public/* never runs session/CSRF; the
@@ -121,12 +128,19 @@ export function createApp(deps: AppDeps): Koa<AppState> {
     app.use(publicRouter.allowedMethods());
   }
 
-  // (6) Rate limiting (Redis store).
-  // (7) Session resolution (cookie → session) → ctx.state.authContext.
+  // (6) Rate limiting: per-route, in the auth service (login / 2FA / reset / re-auth),
+  //     Redis-backed — see platform/rate-limit.ts.
+  // (7) CSRF: for state-changing requests a browser-supplied Origin (or, lacking
+  //     it, Sec-Fetch-Site) must be our own origin. SameSite=Lax already blocks
+  //     cross-SITE posts, but not sibling subdomains of the same site (same-site),
+  //     which this closes. Non-browser callers (no Origin / Sec-Fetch-Site) pass.
+  app.use(csrfOriginCheck(config.APP_URL, config.isProd));
+  // (8) Session resolution (cookie → session) → ctx.state.authContext, then the
+  //     server-side "must change password first" gate.
   if (deps.authService) {
     app.use(sessionMiddleware(deps.authService));
+    app.use(enforcePasswordChange);
   }
-  // (8) CSRF verification on unsafe methods.
   // (9) Idempotency-Key + If-Match shims.
 
   // Router — health first; domain modules auto-register under /api/v1.
@@ -180,3 +194,25 @@ export function createApp(deps: AppDeps): Koa<AppState> {
 
   return app;
 }
+
+const UNSAFE_METHODS = new Set(["POST", "PUT", "PATCH", "DELETE"]);
+const DEV_LOCAL_ORIGIN = /^https?:\/\/(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/u;
+
+/**
+ * Origin-based CSRF defence for cookie-authenticated, state-changing requests.
+ * In development any localhost origin is accepted (the Vite dev server runs on a
+ * different port than APP_URL).
+ */
+export const csrfOriginCheck = (appUrl: string, isProd: boolean) => {
+  const own = new URL(appUrl).origin;
+  const originOk = (origin: string): boolean => origin === own || (!isProd && DEV_LOCAL_ORIGIN.test(origin));
+  return async (ctx: Koa.Context, next: Koa.Next): Promise<void> => {
+    if (UNSAFE_METHODS.has(ctx.method) && ctx.path.startsWith("/api/")) {
+      const origin = ctx.get("origin");
+      const site = ctx.get("sec-fetch-site");
+      const bad = origin ? !originOk(origin) : site === "cross-site" || site === "same-site";
+      if (bad) throw errors.forbidden("Cross-origin request blocked");
+    }
+    await next();
+  };
+};

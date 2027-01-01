@@ -15,7 +15,7 @@
  *  - Runs INSIDE the stack's network (`docker compose run --rm --no-deps api
  *    node scripts/seed/seed-demo.mjs`) so it reaches the api at http://api:3000,
  *    Mongo at mongodb:27017, and — crucially — the presigned MinIO upload URLs
- *    (which point at minio:9000, only resolvable on the internal network).
+ *    (which point at garage:3900, only resolvable on the internal network).
  *  - USERS are written directly to Mongo (no user-management HTTP endpoint yet),
  *    reusing the api image's baked @node-rs/argon2 for password hashing.
  *  - ALL BUSINESS DATA goes through the HTTP API, so money is server-recomputed,
@@ -174,14 +174,17 @@ async function reset(db) {
   await db.collection("users").deleteMany({
     email: { $in: [SYSADMIN_EMAIL, ADMIN_EMAIL, MEMBER_EMAIL, ADMIN2_EMAIL] },
   });
-  // MinIO objects.
+  // Object-storage (Garage) objects.
   try {
     const minio = new MinioClient({
-      endPoint: process.env.MINIO_ENDPOINT ?? "minio",
-      port: Number(process.env.MINIO_PORT ?? 9000),
+      // Garage (S3): the app key, its region, path-style addressing.
+      endPoint: process.env.MINIO_ENDPOINT ?? "garage",
+      port: Number(process.env.MINIO_PORT ?? 3900),
       useSSL: (process.env.MINIO_USE_SSL ?? "false") === "true",
-      accessKey: process.env.MINIO_ROOT_USER ?? process.env.MINIO_ACCESS_KEY ?? "billy-admin",
-      secretKey: process.env.MINIO_ROOT_PASSWORD ?? process.env.MINIO_SECRET_KEY ?? "change-me-in-env",
+      region: process.env.MINIO_REGION ?? "garage",
+      pathStyle: true,
+      accessKey: process.env.MINIO_ACCESS_KEY ?? "GK000000000000000000000001",
+      secretKey: process.env.MINIO_SECRET_KEY ?? `${"0".repeat(63)}1`,
     });
     const objs = [];
     await new Promise((resolve, reject) => {

@@ -39,6 +39,9 @@ const STRIP_KEYS = new Set<string>([
   "invoicedAt",
   "invoiceId",
   "fileId",
+  // e-invoicing (SdI) transmission state belongs to the source document only.
+  "einvoice",
+  "clientSnapshot",
   // Document dates: a clone is a NEW document dated now — never the source's old
   // issue/due/expiry dates. Dropping them lets each form apply its own defaults
   // (issue = today, due/expiry = today + the standard term).

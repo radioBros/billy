@@ -2,6 +2,7 @@ import { type Collection, type Filter, ObjectId } from "mongodb";
 import { type AuthContext, type BaseDoc, type ListWhitelist } from "@billy/types";
 import { AppError, errors } from "@billy/shared";
 import { parseListQuery, type ParsedListQuery } from "@/platform/list-query.js";
+import { canSeeFinancials } from "@/platform/serializer.js";
 
 /**
  * Base data-access layer. Two guarantees:
@@ -91,7 +92,7 @@ export class BaseRepository<T extends BaseDoc> {
     whitelist: ListWhitelist,
   ): Promise<{ items: T[]; parsed: ParsedListQuery; total: number }> {
     assertAccountScope(ctx);
-    const parsed = parseListQuery(raw, whitelist);
+    const parsed = parseListQuery(raw, whitelist, { canSeeFinancials: canSeeFinancials(ctx) });
     const filter = this.scopedFilter(ctx, parsed.filter, { archived: parsed.archived });
     const cursor = this.collection
       .find(filter, { projection: { _id: 0 } })

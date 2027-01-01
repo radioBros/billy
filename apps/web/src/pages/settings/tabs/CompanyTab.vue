@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { docLabels, taxIdLabel } from "@billy/shared/doc-labels";
 /** Company tab — GET/PATCH /v1/settings/business (company details on documents). */
 import { ref, computed, onMounted, inject } from "vue";
 import { useI18n } from "vue-i18n";
@@ -65,6 +66,12 @@ const addrCity = ref("");
 const addrRegion = ref("");
 const addrPostalCode = ref("");
 const addrCountry = ref("");
+// The tax-ID field is named after the country's own number (ABN in Australia, …);
+// countries with a plain VAT number keep the translated "VAT number" label.
+const vatNumberLabel = computed(() => {
+  const countryLabel = taxIdLabel(addrCountry.value, docLabels("en"));
+  return countryLabel === docLabels("en").vat ? t("settings.company.vatNumber") : countryLabel;
+});
 
 /** Fill every address field from an autocomplete-resolved address. */
 const fillAddress = (a: ResolvedAddress): void => {
@@ -229,7 +236,7 @@ onMounted(() => {
         <v-col cols="12" md="6">
           <v-text-field
             v-model="vatNumber"
-            :label="t('settings.company.vatNumber')"
+            :label="vatNumberLabel"
             :error-messages="fieldErrors.vatNumber"
             density="comfortable"
           />

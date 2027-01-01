@@ -237,9 +237,16 @@ export const createInvoicesRouter = (deps: {
   // standard envelope, NOT the serialized invoice — no financial stripping applies.
   r.post("/:id/share", async (ctx) => {
     const auth = ctx.state.authContext!;
-    const { token } = await service.mintPublicToken(auth, ctx.params.id!);
+    const { token, expiresAt } = await service.mintPublicToken(auth, ctx.params.id!);
     // Raw token returned ONCE (for the share URL); stored hashed at rest.
-    respondOk(ctx, { publicToken: token });
+    respondOk(ctx, { publicToken: token, expiresAt });
+  });
+
+  // DELETE /api/v1/invoices/:id/share — revoke the public link (same gate as /share).
+  r.delete("/:id/share", async (ctx) => {
+    const auth = ctx.state.authContext!;
+    await service.revokePublicToken(auth, ctx.params.id!);
+    respondOk(ctx, { revoked: true });
   });
 
   // DELETE /api/v1/invoices/:id/payments/:paymentId — remove payment (audited)

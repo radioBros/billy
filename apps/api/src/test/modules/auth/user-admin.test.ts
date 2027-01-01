@@ -30,6 +30,13 @@ class InMemoryUserStore implements UserStore {
     const u = this.byId.get(id);
     if (u) this.byId.set(id, { ...u, ...patch });
   }
+  async incrementCounter(id: string, field: "failedLoginCount" | "totpFailedCount") {
+    const u = this.byId.get(id);
+    if (!u) return 0;
+    const next = (u[field] ?? 0) + 1;
+    this.byId.set(id, { ...u, [field]: next });
+    return next;
+  }
   async countActiveAdmins() {
     return [...this.byId.values()].filter((u) => (u.role === "administrator" || u.role === "sysadmin") && u.status === "active" && !u.deletedAt).length;
   }
@@ -69,8 +76,8 @@ class InMemorySessionStore implements SessionStore {
     const s = this.byId.get(id);
     if (s) this.byId.set(id, { ...s, revokedAt: new Date().toISOString(), revokedReason: reason });
   }
-  async revokeAllForUser(userId: string, reason: RevokedReason) {
-    for (const [id, s] of this.byId) if (s.userId === userId && !s.revokedAt) await this.revoke(id, reason);
+  async revokeAllForUser(userId: string, reason: RevokedReason, exceptSessionId?: string) {
+    for (const [id, s] of this.byId) if (s.userId === userId && !s.revokedAt && id !== exceptSessionId) await this.revoke(id, reason);
   }
 }
 
@@ -222,5 +229,41 @@ describe("user admin — update + reset + delete side effects", () => {
     const list = await admin.list(adminCtx);
     expect(list.find((x) => x.id === u.id)).toBeUndefined();
     await expectAppError(authService.login(validCreate.email, validCreate.password, "ip", "ua"), "INVALID_CREDENTIALS");
+  });
+});
+
+describe("user admin — cross-account isolation", () => {
+  const otherAccountAdmin = async (s: Awaited<ReturnType<typeof setup>>) => {
+    // An administrator of a DIFFERENT account (created by the sysadmin while assumed into "acme").
+    const acmeSys = { ...s.sysadminCtx, accountId: "acme" };
+    await s.admin.create(acmeSys, { email: "boss@acme.test", displayName: "Acme Admin", password: PASSWORD, role: "administrator" });
+    const acmeAdmin = (await s.users.findByEmail("boss@acme.test"))!;
+    return authContextFor(acmeAdmin);
+  };
+
+  it("an admin of another account cannot reset, update or delete a user of this account", async () => {
+    const s = await setup();
+    const acmeCtx = await otherAccountAdmin(s);
+    await expectAppError(s.admin.resetPassword(acmeCtx, s.adminUser.id, { password: "Attacker-Chosen-Pw-1" }), "RESOURCE_NOT_FOUND");
+    await expectAppError(s.admin.update(acmeCtx, s.adminUser.id, { displayName: "pwned" }), "RESOURCE_NOT_FOUND");
+    await expectAppError(s.admin.softDelete(acmeCtx, s.adminUser.id), "RESOURCE_NOT_FOUND");
+    // Untouched: the original password still logs in.
+    const out = await s.authService.login(ADMIN_EMAIL, PASSWORD, "1.1.1.1", "ua");
+    expect(out.status).toBe("authenticated");
+  });
+
+  it("an account admin can never touch the sysadmin (not even via a matching accountId)", async () => {
+    const s = await setup();
+    const sys = (await s.users.findByEmail("sysadmin@example.com"))!;
+    await expectAppError(s.admin.resetPassword(s.adminCtx, sys.id, { password: "Attacker-Chosen-Pw-1" }), "RESOURCE_NOT_FOUND");
+    await expectAppError(s.admin.update(s.adminCtx, sys.id, { status: "disabled" }), "RESOURCE_NOT_FOUND");
+  });
+
+  it("the sysadmin can still manage users of any account", async () => {
+    const s = await setup();
+    await otherAccountAdmin(s);
+    const acmeAdmin = (await s.users.findByEmail("boss@acme.test"))!;
+    const res = await s.admin.resetPassword(s.sysadminCtx, acmeAdmin.id, { password: "Brand-New-Password-9" });
+    expect(res.mustChangePassword).toBe(true);
   });
 });

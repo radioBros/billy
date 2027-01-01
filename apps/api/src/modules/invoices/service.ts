@@ -486,12 +486,23 @@ export class InvoiceService extends BaseService<Invoice> {
    * cannot hand back a prior raw token, so a second `/share` mints fresh.
    * Requires a wired `shareTokens` store.
    */
-  async mintPublicToken(ctx: AuthContext, invoiceId: string): Promise<{ invoice: Invoice; token: string }> {
+  async mintPublicToken(
+    ctx: AuthContext,
+    invoiceId: string,
+  ): Promise<{ invoice: Invoice; token: string; expiresAt: string }> {
     if (!this.shareTokens) throw errors.internal("Share-token store not configured");
     const inv = await this.get(ctx, invoiceId);
-    const token = await this.shareTokens.mint("invoice", invoiceId, ctx.userId);
+    const { token, expiresAt } = await this.shareTokens.mintWithExpiry("invoice", invoiceId, ctx.userId);
     await this.emit(this.event("invoice.updated", ctx, inv.id, { shared: true }));
-    return { invoice: inv, token };
+    return { invoice: inv, token, expiresAt };
+  }
+
+  /** Revoke the public share link (deletes the token row → link behaves like an unknown token). Account-scoped via `get`. */
+  async revokePublicToken(ctx: AuthContext, invoiceId: string): Promise<Invoice> {
+    const inv = await this.get(ctx, invoiceId);
+    if (this.shareTokens) await this.shareTokens.revokeForDocument("invoice", invoiceId);
+    await this.emit(this.event("invoice.updated", ctx, inv.id, { shared: false }));
+    return inv;
   }
 
   // ── Archive / restore ─────────────────────────────────────────────────────────

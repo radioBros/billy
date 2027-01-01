@@ -469,19 +469,23 @@ export class QuoteService extends BaseService<Quote> {
    * link dies) — a hashed store cannot hand back a previous raw token. Emits
    * `quote.updated`. Requires a wired `shareTokens` store.
    */
-  async mintPublicToken(ctx: AuthContext, id: string, expectedVersion: number): Promise<{ quote: Quote; token: string }> {
+  async mintPublicToken(
+    ctx: AuthContext,
+    id: string,
+    expectedVersion?: number,
+  ): Promise<{ quote: Quote; token: string; expiresAt: string }> {
     if (!this.shareTokens) throw errors.internal("Share-token store not configured");
     // Bump version + emit via a no-op state touch so the concurrency guard + audit
     // still apply, but the token itself lives in shareTokens, not on the doc.
-    const quote = await this.repo.updateVersioned(ctx, id, expectedVersion, {} as Partial<Quote>);
-    const token = await this.shareTokens.mint("quote", id, ctx.userId);
+    const quote = await this.repo.updateVersioned(ctx, id, expectedVersion ?? (await this.get(ctx, id)).version, {} as Partial<Quote>);
+    const { token, expiresAt } = await this.shareTokens.mintWithExpiry("quote", id, ctx.userId);
     await this.emit({ name: "quote.updated", actorId: ctx.userId, entityType: "quote", entityId: quote.id, payload: { shared: true } });
-    return { quote, token };
+    return { quote, token, expiresAt };
   }
 
   /** Revoke the public share token (deletes the shareTokens row). Emits `quote.updated`. */
-  async revokePublicToken(ctx: AuthContext, id: string, expectedVersion: number): Promise<Quote> {
-    const quote = await this.repo.updateVersioned(ctx, id, expectedVersion, {} as Partial<Quote>);
+  async revokePublicToken(ctx: AuthContext, id: string, expectedVersion?: number): Promise<Quote> {
+    const quote = await this.repo.updateVersioned(ctx, id, expectedVersion ?? (await this.get(ctx, id)).version, {} as Partial<Quote>);
     if (this.shareTokens) await this.shareTokens.revokeForDocument("quote", id);
     await this.emit({ name: "quote.updated", actorId: ctx.userId, entityType: "quote", entityId: quote.id, payload: { shared: false } });
     return quote;

@@ -12,6 +12,14 @@ import { FileService } from "@/modules/files-storage/service.js";
 import { ConfirmUploadSchema, RequestUploadSchema } from "@/modules/files-storage/schema.js";
 import type { FileObject } from "@/modules/files-storage/types.js";
 
+const INLINE_SAFE_TYPES: ReadonlySet<string> = new Set([
+  "image/png",
+  "image/jpeg",
+  "image/webp",
+  "image/gif",
+  "application/pdf",
+]);
+
 export const createFilesStorageRouter = (deps: {
   db: Db;
   emitter: DomainEventEmitter;
@@ -73,16 +81,20 @@ export const createFilesStorageRouter = (deps: {
     const { file, stream } = await service.streamDownload(ctx.state.authContext!, ctx.params.id!);
     const contentType = file.contentType || "application/octet-stream";
     ctx.set("Content-Type", contentType);
-    // Images AND PDFs render INLINE (so `<img src>` previews / logos display and PDFs
-    // preview in an `<iframe>`); everything else (DOCX, XLSX, …) is `attachment` so the
-    // browser downloads rather than tries to render it. SVGs are served inline via
-    // `<img>` only — the img context neutralizes any embedded script (no inline-SVG /
-    // no top-level navigation render). `X-Content-Type-Options: nosniff` (set globally)
-    // keeps the browser from re-interpreting the type.
-    const safeName = (file.filename || "download").replace(/["\\]/g, "_");
-    const inlineType = contentType.startsWith("image/") || contentType === "application/pdf";
-    const disposition = inlineType ? "inline" : "attachment";
+    // Only a safe allow-list renders INLINE (raster images for `<img>` previews/logos,
+    // PDFs for the `<iframe>` preview). Everything else — notably SVG, which can carry
+    // script — is `attachment`, so opening the URL directly never runs it on the app
+    // origin. The CSP sandbox + nosniff + no-store headers apply to every response.
+    const safeName = (file.filename || "download").replace(/["\\\r\n]/g, "_");
+    const disposition = INLINE_SAFE_TYPES.has(contentType) ? "inline" : "attachment";
     ctx.set("Content-Disposition", `${disposition}; filename="${safeName}"`);
+    // `sandbox` stops any active content, but it also stops Chrome's built-in
+    // viewer from rendering a PDF — and a PDF cannot run script on the app origin
+    // anyway — so PDFs get the same policy minus `sandbox`.
+    const csp = "default-src 'none'; img-src 'self' data:; style-src 'unsafe-inline'";
+    ctx.set("Content-Security-Policy", contentType === "application/pdf" ? csp : `${csp}; sandbox`);
+    ctx.set("X-Content-Type-Options", "nosniff");
+    ctx.set("Cache-Control", "private, no-store");
     if (file.sizeBytes) ctx.set("Content-Length", String(file.sizeBytes));
     ctx.body = stream;
   });

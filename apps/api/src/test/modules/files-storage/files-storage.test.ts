@@ -174,7 +174,7 @@ const newService = (opts: { authorizer?: FileAuthorizer; scanner?: FileScanner; 
 
 const PDF_INPUT = {
   ownerType: "client",
-  ownerId: "c-1",
+  ownerId: "64b7f0c2a1b2c3d4e5f60718",
   filename: "invoice.pdf",
   contentType: "application/pdf",
   sizeBytes: 1024,
@@ -207,7 +207,7 @@ describe("files-storage requestUpload", () => {
     expect(result.file.uploadedBy).toBe(ADMIN.userId);
     // Object key is server-generated, never the client filename (path-traversal
     // control), and namespaced by accountId (tenant partition).
-    expect(result.objectKey).toMatch(/^default\/client\/c-1\/[0-9a-f-]+$/u);
+    expect(result.objectKey).toMatch(/^default\/client\/64b7f0c2a1b2c3d4e5f60718\/[0-9a-f-]+$/u);
     expect(result.objectKey).not.toContain("invoice.pdf");
     // No presigned upload URL is returned anymore — that URL would be signed for the
     // internal MinIO host, unreachable from a real browser. Upload is same-origin.
@@ -303,7 +303,7 @@ describe("files-storage streamUpload", () => {
     const scanner: FileScanner = { scan: async () => "infected" };
     const { svc } = newService({ scanner });
     const { file } = await svc.requestUpload(ADMIN, RequestUploadSchema.parse(PDF_INPUT));
-    const updated = await svc.streamUpload(ADMIN, file.id, Readable.from([Buffer.from("x")]), {
+    const updated = await svc.streamUpload(ADMIN, file.id, Readable.from([Buffer.from("%PDF-1.4 x")]), {
       contentType: "application/pdf",
       sizeBytes: 1,
     });
@@ -320,7 +320,7 @@ describe("files-storage streamUpload", () => {
     const { file } = await svc.requestUpload(ADMIN, RequestUploadSchema.parse(PDF_INPUT));
     phase = "guard";
     await expect(
-      svc.streamUpload(ADMIN, file.id, Readable.from([Buffer.from("x")]), { contentType: "application/pdf", sizeBytes: 1 }),
+      svc.streamUpload(ADMIN, file.id, Readable.from([Buffer.from("%PDF-1.4 x")]), { contentType: "application/pdf", sizeBytes: 1 }),
     ).rejects.toMatchObject({ code: "FORBIDDEN" });
     expect(minio.putObjectCalls).toHaveLength(0);
   });
@@ -329,7 +329,7 @@ describe("files-storage streamUpload", () => {
     const { svc, minio } = newService();
     const { file } = await svc.requestUpload(ADMIN, RequestUploadSchema.parse(PDF_INPUT));
     await expect(
-      svc.streamUpload(ADMIN, file.id, Readable.from([Buffer.from("x")]), { contentType: "application/x-msdownload", sizeBytes: 1 }),
+      svc.streamUpload(ADMIN, file.id, Readable.from([Buffer.from("%PDF-1.4 x")]), { contentType: "application/x-msdownload", sizeBytes: 1 }),
     ).rejects.toMatchObject({ code: "UNSUPPORTED_FILE_TYPE" });
     expect(minio.putObjectCalls).toHaveLength(0);
   });
@@ -337,7 +337,7 @@ describe("files-storage streamUpload", () => {
   it("missing pending doc → RESOURCE_NOT_FOUND", async () => {
     const { svc } = newService();
     await expect(
-      svc.streamUpload(ADMIN, "nope", Readable.from([Buffer.from("x")]), { contentType: "application/pdf", sizeBytes: 1 }),
+      svc.streamUpload(ADMIN, "nope", Readable.from([Buffer.from("%PDF-1.4 x")]), { contentType: "application/pdf", sizeBytes: 1 }),
     ).rejects.toMatchObject({ code: "RESOURCE_NOT_FOUND" });
   });
 
@@ -349,7 +349,7 @@ describe("files-storage streamUpload", () => {
     // Declared size passes the request-upload guard (a lying/absent Content-Length is
     // the whole point); the stream then delivers 1200 bytes, exceeding the cap.
     const { file } = await svc.requestUpload(ADMIN, RequestUploadSchema.parse({ ...PDF_INPUT, sizeBytes: 100 }));
-    const oversize = Readable.from([Buffer.alloc(600, 1), Buffer.alloc(600, 2)]);
+    const oversize = Readable.from([Buffer.concat([Buffer.from("%PDF-1.4 "), Buffer.alloc(600, 1)]), Buffer.alloc(600, 2)]);
     await expect(
       svc.streamUpload(ADMIN, file.id, oversize, { contentType: "application/pdf" /* no sizeBytes */ }),
     ).rejects.toMatchObject({ code: "FILE_TOO_LARGE" });
@@ -367,7 +367,7 @@ describe("files-storage streamDownload", () => {
   it("authorized + clean → returns the object stream (no presign)", async () => {
     const { svc, minio } = newService();
     const { file } = await svc.requestUpload(ADMIN, RequestUploadSchema.parse(PDF_INPUT));
-    await svc.streamUpload(ADMIN, file.id, Readable.from([Buffer.from("x")]), { contentType: "application/pdf", sizeBytes: 1 }); // → clean
+    await svc.streamUpload(ADMIN, file.id, Readable.from([Buffer.from("%PDF-1.4 x")]), { contentType: "application/pdf", sizeBytes: 1 }); // → clean
     const { stream } = await svc.streamDownload(ADMIN, file.id);
     expect(stream).toBeDefined();
     expect(minio.getObjectCalls).toHaveLength(1);
@@ -380,7 +380,7 @@ describe("files-storage streamDownload", () => {
     };
     const { svc, minio } = newService({ authorizer });
     const { file } = await svc.requestUpload(ADMIN, RequestUploadSchema.parse(PDF_INPUT));
-    await svc.streamUpload(ADMIN, file.id, Readable.from([Buffer.from("x")]), { contentType: "application/pdf", sizeBytes: 1 });
+    await svc.streamUpload(ADMIN, file.id, Readable.from([Buffer.from("%PDF-1.4 x")]), { contentType: "application/pdf", sizeBytes: 1 });
     await expect(svc.streamDownload(ADMIN, file.id)).rejects.toMatchObject({ code: "FORBIDDEN" });
     expect(minio.getObjectCalls).toHaveLength(0);
   });
@@ -410,5 +410,62 @@ describe("files-storage delete", () => {
     expect(minio.removeCalls[0]!.key).toBe(file.objectKey);
     expect(repo.byId.get(file.id)?.deletedAt).toBeTruthy();
     expect(events.map((e) => e.name)).toContain("file.deleted");
+  });
+});
+
+describe("files-storage streamUpload magic-byte sniff", () => {
+  it("rejects a PNG declared but with HTML/SVG content", async () => {
+    const { svc, repo } = newService();
+    const { file } = await svc.requestUpload(
+      ADMIN,
+      RequestUploadSchema.parse({ ...PDF_INPUT, contentType: "image/png", filename: "a.png" }),
+    );
+    await expect(
+      svc.streamUpload(ADMIN, file.id, Readable.from([Buffer.from("<svg xmlns='x'><script>1</script></svg>")]), {
+        contentType: "image/png",
+      }),
+    ).rejects.toMatchObject({ code: "UNSUPPORTED_FILE_TYPE" });
+    expect(repo.byId.get(file.id)?.scanStatus).toBe("pending");
+  });
+
+  it("rejects a short file that cannot match its signature", async () => {
+    const { svc } = newService();
+    const { file } = await svc.requestUpload(ADMIN, RequestUploadSchema.parse(PDF_INPUT));
+    await expect(
+      svc.streamUpload(ADMIN, file.id, Readable.from([Buffer.from("x")]), { contentType: "application/pdf" }),
+    ).rejects.toMatchObject({ code: "UNSUPPORTED_FILE_TYPE" });
+  });
+
+  it("accepts a genuine PNG and WebP split across small chunks", async () => {
+    const { svc } = newService();
+    const png = await svc.requestUpload(
+      ADMIN,
+      RequestUploadSchema.parse({ ...PDF_INPUT, contentType: "image/png", filename: "a.png" }),
+    );
+    const pngBytes = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0, 1, 2]);
+    const okPng = await svc.streamUpload(ADMIN, png.file.id, Readable.from([pngBytes.subarray(0, 3), pngBytes.subarray(3)]), {
+      contentType: "image/png",
+    });
+    expect(okPng.scanStatus).toBe("clean");
+    const webp = await svc.requestUpload(
+      ADMIN,
+      RequestUploadSchema.parse({ ...PDF_INPUT, contentType: "image/webp", filename: "a.webp" }),
+    );
+    const webpBytes = Buffer.concat([Buffer.from("RIFF"), Buffer.alloc(4), Buffer.from("WEBPVP8 ")]);
+    const okWebp = await svc.streamUpload(ADMIN, webp.file.id, Readable.from([webpBytes]), { contentType: "image/webp" });
+    expect(okWebp.scanStatus).toBe("clean");
+  });
+});
+
+describe("RequestUploadSchema owner validation", () => {
+  it("rejects unknown ownerType and non-ObjectId ownerId", () => {
+    expect(RequestUploadSchema.safeParse({ ...PDF_INPUT, ownerType: "whatever" }).success).toBe(false);
+    expect(RequestUploadSchema.safeParse({ ...PDF_INPUT, ownerId: "c-1" }).success).toBe(false);
+  });
+  it("accepts the branding and email-attachment singletons", () => {
+    expect(RequestUploadSchema.safeParse({ ...PDF_INPUT, ownerType: "branding", ownerId: "branding" }).success).toBe(true);
+    expect(
+      RequestUploadSchema.safeParse({ ...PDF_INPUT, ownerType: "email-attachment", ownerId: "email-attachment" }).success,
+    ).toBe(true);
   });
 });

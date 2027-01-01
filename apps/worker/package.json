@@ -15,12 +15,12 @@
     "@billy/einvoice": "workspace:*",
     "@billy/shared": "workspace:*",
     "@billy/types": "workspace:*",
-    "bullmq": "^5.81.5",
+    "bullmq": "^5.81.6",
     "ioredis": "^5.11.1",
     "minio": "^8.0.7",
-    "mongodb": "^6.21.0",
-    "nodemailer": "^9.1.1",
-    "playwright": "^1.64.1",
+    "mongodb": "^7.10.1",
+    "nodemailer": "^11.4.1",
+    "playwright": "^1.66.1",
     "web-push": "^3.6.7"
   },
   "devDependencies": {

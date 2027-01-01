@@ -12,11 +12,10 @@ import { NonEmptyString, ObjectIdString } from "@billy/validation";
 /**
  * Allow-listed MIME types: PDF, PNG,
  * JPG/JPEG, WebP, SVG, DOCX, XLSX, TXT. Anything else → UNSUPPORTED_FILE_TYPE.
- * SVG is allowed for branding logos/icons (operator-approved): it's served via the
- * scan-gated `/content` route with `Content-Disposition: attachment` and only ever
- * rendered through `<img src>` — both neutralize embedded scripts (no inline SVG /
- * no navigation-render), so the script-in-image vector doesn't
- * apply on these surfaces.
+ * SVG is allowed for branding logos/icons (operator-approved) but is NEVER served
+ * inline: `/content` sends it as `Content-Disposition: attachment` with a sandboxing
+ * CSP, and the UI only renders it through `<img src>` (which neutralizes script).
+ * The inline allow-list lives in routes.ts.
  */
 export const ALLOWED_MIME_TYPES: readonly string[] = [
   "application/pdf",
@@ -33,9 +32,25 @@ export const ALLOWED_MIME_TYPES: readonly string[] = [
 export const DEFAULT_MAX_UPLOAD_BYTES = 25 * 1024 * 1024;
 
 /** POST /request-upload — mint a presigned PUT + a pending FileObject (authorize first). */
+export const FILE_OWNER_TYPES = [
+  "branding",
+  "client",
+  "contract",
+  "email-attachment",
+  "expense",
+  "invoice",
+  "quote",
+  "proforma",
+  "credit-note",
+  "recurring-profile",
+] as const;
+
+/** Non-ObjectId owner ids used by singleton owners (branding logo, shared email attachments). */
+export const FILE_OWNER_SINGLETON_IDS = ["branding", "email-attachment"] as const;
+
 export const RequestUploadSchema = z.object({
-  ownerType: NonEmptyString,
-  ownerId: NonEmptyString,
+  ownerType: z.enum(FILE_OWNER_TYPES),
+  ownerId: z.union([ObjectIdString, z.enum(FILE_OWNER_SINGLETON_IDS)]),
   filename: NonEmptyString,
   contentType: NonEmptyString,
   /** Declared size for the pre-sign size guard; the authoritative size is recorded at confirm. */

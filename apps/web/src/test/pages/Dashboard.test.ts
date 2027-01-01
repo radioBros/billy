@@ -10,6 +10,10 @@ import Dashboard from "@/pages/Dashboard.vue";
 import * as apiClient from "@/api/client";
 import { usePeriodStore } from "@/stores/period";
 
+// The year under test is the CURRENT year (the period bar defaults to it), so the
+// suite keeps passing across New Year.
+const CUR = new Date().getFullYear();
+
 // EChart is dynamically imported by Dashboard + its chart children and needs a
 // real canvas (unavailable in jsdom), so we mock the module to a trivial stub.
 vi.mock("@/components/charts/EChart.vue", () => ({
@@ -37,7 +41,7 @@ const COUNTS = { clients: 7, activeSubscriptions: 3, unbilledTimeEntries: 12, ex
 const RECENT = { windowDays: 30, clients: 2, expenses: 1, timeEntries: 4, subscriptions: 0 };
 
 const SUMMARY_WITH_FINANCIALS = {
-  year: 2026,
+  year: CUR,
   counts: COUNTS,
   recentActivity: RECENT,
   financials: {
@@ -52,12 +56,12 @@ const SUMMARY_WITH_FINANCIALS = {
   },
 };
 
-const SUMMARY_NO_FINANCIALS = { year: 2026, counts: COUNTS, recentActivity: RECENT };
+const SUMMARY_NO_FINANCIALS = { year: CUR, counts: COUNTS, recentActivity: RECENT };
 
 const REVENUE = [
-  { month: "2026-07", invoiced: { USD: 250000 }, collected: { USD: 180000 }, expenses: { USD: 40000 } },
+  { month: `${CUR}-07`, invoiced: { USD: 250000 }, collected: { USD: 180000 }, expenses: { USD: 40000 } },
 ];
-const YEARS = { minYear: 2024, maxYear: 2026 };
+const YEARS = { minYear: 2024, maxYear: CUR };
 const EMPTY_COUNTS: unknown[] = []; // no docs → monthly-counts/heatmap render empty (no EChart)
 
 const mockGet = (summaryResp: unknown, revenueResp: unknown): void => {
@@ -154,8 +158,8 @@ describe("Dashboard — global year drives re-fetch", () => {
     const callsFor = (frag: string): unknown[][] =>
       getSpy.mock.calls.filter((c: unknown[]) => String(c[0]).includes(frag) && !String(c[0]).includes("einvoicing"));
 
-    // Default year = maxYear (2026) drives the first per-year fetch.
-    expect(callsFor("summary").some((c) => (c[1] as { year: number }).year === 2026)).toBe(true);
+    // Default year = maxYear (current year) drives the first per-year fetch.
+    expect(callsFor("summary").some((c) => (c[1] as { year: number }).year === CUR)).toBe(true);
 
     // Change the GLOBAL year (top-bar store) → each per-year endpoint re-fetches.
     const period = usePeriodStore();

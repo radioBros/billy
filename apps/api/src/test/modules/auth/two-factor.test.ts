@@ -27,6 +27,13 @@ class InMemoryUserStore implements UserStore {
     const u = this.byId.get(id);
     if (u) this.byId.set(id, { ...u, ...patch });
   }
+  async incrementCounter(id: string, field: "failedLoginCount" | "totpFailedCount") {
+    const u = this.byId.get(id);
+    if (!u) return 0;
+    const next = (u[field] ?? 0) + 1;
+    this.byId.set(id, { ...u, [field]: next });
+    return next;
+  }
   async countActiveAdmins() {
     return [...this.byId.values()].filter((u) => (u.role === "administrator" || u.role === "sysadmin") && u.status === "active" && !u.deletedAt).length;
   }
@@ -64,8 +71,8 @@ class InMemorySessionStore implements SessionStore {
     const s = this.byId.get(id);
     if (s) this.byId.set(id, { ...s, revokedAt: new Date().toISOString(), revokedReason: reason });
   }
-  async revokeAllForUser(userId: string, reason: RevokedReason) {
-    for (const [id, s] of this.byId) if (s.userId === userId && !s.revokedAt) await this.revoke(id, reason);
+  async revokeAllForUser(userId: string, reason: RevokedReason, exceptSessionId?: string) {
+    for (const [id, s] of this.byId) if (s.userId === userId && !s.revokedAt && id !== exceptSessionId) await this.revoke(id, reason);
   }
 }
 
@@ -110,6 +117,13 @@ const authenticated = (o: Awaited<ReturnType<AuthService["login"]>>) => {
   if (o.status !== "authenticated") throw new Error(`expected authenticated, got ${o.status}`);
   return o;
 };
+
+/**
+ * A code for the NEXT 30 s step (still inside the ±1-step tolerance). Codes are
+ * single-use per step (replay defence) and enrolment consumes the current step,
+ * so follow-up logins in the same test use the next one.
+ */
+const nextCode = (secret: string) => generateSync({ secret, epoch: Math.floor(Date.now() / 1000) + 30 });
 
 /** Enable TOTP for a seeded user end-to-end; returns { secret, backupCodes }. */
 const enableTotp = async (svc: AuthService, users: UserStore, userId: string) => {
@@ -216,7 +230,7 @@ describe("login 2FA challenge", () => {
     const { secret } = await enableTotp(svc, users, admin.id);
     const outcome = await svc.login(EMAIL, PASSWORD, "ip", "ua");
     if (outcome.status !== "2fa_required") throw new Error("expected challenge");
-    const code = generateSync({ secret });
+    const code = nextCode(secret);
     const result = await svc.verifyLoginTwoFactor(outcome.pendingToken, code, "ip", "ua");
     expect(result.token).toBeTruthy();
     expect(result.principal.amrTwoFactor).toBe(true);
@@ -239,10 +253,10 @@ describe("login 2FA challenge", () => {
     const { secret } = await enableTotp(svc, users, admin.id);
     const outcome = await svc.login(EMAIL, PASSWORD, "ip", "ua");
     if (outcome.status !== "2fa_required") throw new Error("expected challenge");
-    const code = generateSync({ secret });
+    const code = nextCode(secret);
     await svc.verifyLoginTwoFactor(outcome.pendingToken, code, "ip", "ua");
     // replay same token → rejected (challenge consumed)
-    await expectAppError(svc.verifyLoginTwoFactor(outcome.pendingToken, generateSync({ secret }), "ip", "ua"), "INVALID_CREDENTIALS");
+    await expectAppError(svc.verifyLoginTwoFactor(outcome.pendingToken, nextCode(secret), "ip", "ua"), "INVALID_CREDENTIALS");
   });
 
   it("a backup code works once, then is invalidated", async () => {
@@ -286,7 +300,7 @@ describe("TOTP disable requires re-auth", () => {
     const { users, svc } = newSvc();
     const admin = await seed(users);
     const { secret } = await enableTotp(svc, users, admin.id);
-    await svc.totpDisable(admin.id, { code: generateSync({ secret }) });
+    await svc.totpDisable(admin.id, { code: nextCode(secret) });
     const after = (await users.findById(admin.id))!;
     expect(after.totpEnabled).toBe(false);
     expect(after.totpSecret).toBeNull();

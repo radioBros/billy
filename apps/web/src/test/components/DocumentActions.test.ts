@@ -133,3 +133,54 @@ describe("DocumentActions", () => {
     expect(clicked.some((h) => h.includes("ready.pdf"))).toBe(true);
   });
 });
+
+describe("DocumentActions — clone", () => {
+  const makeRouter = async () => {
+    const { createRouter, createMemoryHistory } = await import("vue-router");
+    const stub = { template: "<div />" };
+    const router = createRouter({
+      history: createMemoryHistory(),
+      routes: [
+        { path: "/", component: stub },
+        { path: "/invoices/new", name: "invoice-create", component: stub },
+      ],
+    });
+    await router.push("/");
+    return router;
+  };
+
+  it("shows no Clone action without a cloneSource", () => {
+    const w = mountActions();
+    expect(w.find('[data-test="doc-action-clone"]').exists()).toBe(false);
+  });
+
+  it("clones the loaded document into a fresh draft seed and opens the create form", async () => {
+    const router = await makeRouter();
+    const { useClonePrefillStore } = await import("@/stores/clonePrefill");
+    const source = {
+      id: "inv_1",
+      invoiceNumber: "2026-0001",
+      status: "paid",
+      clientId: "cli_1",
+      currency: "EUR",
+      issueDate: "2026-01-01",
+      subject: "Monthly retainer",
+      payments: [{ amountMinor: 100 }],
+      einvoice: { status: "delivered" },
+      lineItems: [{ description: "Work", quantity: 1, unitPriceMinor: 1000, lineTotalMinor: 1000 }],
+    };
+    const w = mount(DocumentActions, {
+      props: { documentType: "invoice", documentId: "inv_1", cloneSource: source },
+      global: { plugins: [vuetify, i18n, router] },
+    });
+    await w.find('[data-test="doc-action-clone"]').trigger("click");
+    await flushPromises();
+    await vi.waitFor(() => expect(router.currentRoute.value.name).toBe("invoice-create"));
+    const seed = useClonePrefillStore().consume("invoice");
+    expect(seed).toMatchObject({ clientId: "cli_1", currency: "EUR", subject: "Monthly retainer" });
+    for (const k of ["id", "invoiceNumber", "status", "payments", "einvoice", "issueDate"]) {
+      expect(seed).not.toHaveProperty(k);
+    }
+    expect(seed?.lineItems).toEqual([{ description: "Work", quantity: 1, unitPriceMinor: 1000 }]);
+  });
+});

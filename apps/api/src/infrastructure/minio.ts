@@ -22,6 +22,8 @@ export const createMinio = (cfg: {
   useSSL: boolean;
   accessKey: string;
   secretKey: string;
+  /** Garage only accepts requests signed for its own `s3_region`. */
+  region: string;
   bucket: string;
 }): MinioConn => {
   const client = new Client({
@@ -30,6 +32,9 @@ export const createMinio = (cfg: {
     useSSL: cfg.useSSL,
     accessKey: cfg.accessKey,
     secretKey: cfg.secretKey,
+    region: cfg.region,
+    // Garage (and any single-host S3) is addressed path-style: http://garage:3900/<bucket>/<key>.
+    pathStyle: true,
   });
   return {
     client,
@@ -40,8 +45,9 @@ export const createMinio = (cfg: {
     async ensureBucket(bucket: string) {
       const exists = await client.bucketExists(bucket).catch(() => false);
       if (!exists) {
-        // Region "" lets the server pick its default (works for standalone MinIO).
-        await client.makeBucket(bucket, "");
+        // Garage: the provisioning script (scripts/storage/garage-init.sh) creates
+        // the bucket; this only runs on a server that lets the key create buckets.
+        await client.makeBucket(bucket, cfg.region);
       }
       // Explicitly deny anonymous access (private-only). Setting an empty policy
       // removes any public policy; MinIO buckets are private by default, so this
