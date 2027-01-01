@@ -89,7 +89,7 @@ services:
 
   # ── ClamAV — upload AV scanning sidecar (toggle with CLAMAV_ENABLED) ─────────
   clamav:
-    image: clamav/clamav:latest
+    image: clamav/clamav:1.5.5
     restart: unless-stopped
     networks: [internal]
     volumes:

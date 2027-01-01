@@ -61,7 +61,7 @@ const EnvSchema = z.object({
   // host — see docker-compose.yml), one dated file per service:
   //   ${LOG_DIR}/api.YYYY-MM-DD.<n>.log, ${LOG_DIR}/worker.YYYY-MM-DD.<n>.log
   // The file sink logs EVERYTHING at LOG_LEVEL, exactly like stdout.
-  LOG_FILE_ENABLED: bool.default("true"),
+  LOG_FILE_ENABLED: bool.prefault("true"),
   LOG_DIR: z.string().default("./logs"),
   LOG_MAX_SIZE: z.string().default("20m"),
   LOG_RETENTION_DAYS: z.coerce.number().int().positive().default(7),
@@ -82,19 +82,19 @@ const EnvSchema = z.object({
   // MinIO / object storage
   MINIO_ENDPOINT: z.string().default("localhost"),
   MINIO_PORT: z.coerce.number().int().positive().default(9000),
-  MINIO_USE_SSL: bool.default("false"),
+  MINIO_USE_SSL: bool.prefault("false"),
   MINIO_BUCKET: z.string().default("billy"),
   MINIO_ACCESS_KEY: requiredInProd(z.string().min(1), "billy-admin"),
   MINIO_SECRET_KEY: requiredInProd(z.string().min(1), "change-me-in-env"),
 
   // Observability
-  METRICS_ENABLED: bool.default("true"),
+  METRICS_ENABLED: bool.prefault("true"),
 
   // SMTP / email (fallbacks; the Customization Panel can override these in the DB.
   // Unset SMTP_HOST → dev jsonTransport, no real send.)
   SMTP_HOST: optionalEnv(z.string()),
   SMTP_PORT: z.coerce.number().int().positive().default(587),
-  SMTP_SECURE: bool.default("false"),
+  SMTP_SECURE: bool.prefault("false"),
   SMTP_USERNAME: optionalEnv(z.string()),
   SMTP_PASSWORD: optionalEnv(z.string()),
   SMTP_FROM_EMAIL: withDefault(z.string().email(), "no-reply@billy.local"),

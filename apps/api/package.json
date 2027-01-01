@@ -19,18 +19,18 @@
     "@koa/cors": "^5.0.0",
     "@koa/router": "^13.1.1",
     "@node-rs/argon2": "^2.2.2",
-    "bullmq": "^5.81.5",
+    "bullmq": "^5.81.6",
     "ioredis": "^5.11.1",
     "koa": "^2.16.4",
     "koa-bodyparser": "^4.4.1",
     "koa-compress": "^5.2.2",
     "minio": "^8.0.7",
-    "mongodb": "^6.21.0",
-    "nodemailer": "^9.1.1",
+    "mongodb": "^7.10.1",
+    "nodemailer": "^11.4.1",
     "otplib": "^13.5.0",
     "qrcode": "^1.5.4",
     "socket.io": "^4.8.4",
-    "zod": "^3.25.76"
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@types/koa": "^2.15.2",

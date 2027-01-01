@@ -9,7 +9,7 @@
 # Built from the patched Node runtime (not the Playwright MCR image, which pins
 # an older Node line) and installs matching Chromium via `playwright install`.
 # Keep the playwright version in sync with apps/worker/package.json.
-FROM node:26.12.1-bookworm
+FROM node:26.15.1-bookworm
 
 WORKDIR /app
 
@@ -19,7 +19,7 @@ ENV NODE_ENV=production \
 # Install playwright + Chromium (+ OS deps) into /app/node_modules — a flat,
 # real dir Node resolves from /app/apps/worker/dist. Same native-dependency
 # exception as the api's argon2 image.
-RUN npm install --omit=dev --no-package-lock playwright@1.64.1 \
+RUN npm install --omit=dev --no-package-lock playwright@1.66.1 \
  && npx playwright install --with-deps chromium
 
 ENV PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1

@@ -32,7 +32,7 @@ services:
   # (modern Docker Engine rejects Traefik's default old client version) and removes
   # socket exposure. The prod overlay adds the :443 entrypoint + Let's Encrypt.
   proxy:
-    image: traefik:v3.5
+    image: traefik:v3.7.23
     restart: unless-stopped
     command:
       - "--providers.file.filename=/etc/traefik/dynamic.yml"
@@ -50,7 +50,7 @@ services:
 
   # ── Web — nginx serving the locally-built SPA/PWA (no app code in image) ─────
   web:
-    image: nginx:1.27-alpine
+    image: nginx:1.30.9-alpine
     restart: unless-stopped
     networks: [edge]
     volumes:
@@ -181,7 +181,7 @@ services:
 
   # ── Datastores (bind-mounted to ./data for inspection + backup) ──────────────
   mongodb:
-    image: mongo:7
+    image: mongo:7.0.50
     restart: unless-stopped
     networks: [internal]
     volumes:
@@ -193,7 +193,7 @@ services:
       retries: 5
 
   redis:
-    image: redis:7
+    image: redis:7.4.12
     restart: unless-stopped
     command: ["redis-server", "--appendonly", "yes"]
     networks: [internal]

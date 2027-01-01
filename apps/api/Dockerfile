@@ -13,7 +13,7 @@
 #
 # The bundle does `require("@node-rs/argon2")`; Node resolves it from
 # /app/node_modules here.
-FROM node:26.12.1-slim
+FROM node:26.15.1-slim
 
 WORKDIR /app
 
